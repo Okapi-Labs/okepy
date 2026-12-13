@@ -46,5 +46,8 @@ def apply_ignores(findings: list[Finding], root: Path) -> list[Finding]:
             lines = lines_cache[f.file]
             if f.line <= len(lines) and inline_ignored(f, lines[f.line - 1]):
                 continue
+            above = lines[f.line - 2].strip() if 2 <= f.line <= len(lines) + 1 else ""
+            if above.startswith(("#", "//")) and inline_ignored(f, above):
+                continue  # a comment on its own line covers the next line
         kept.append(f)
     return kept

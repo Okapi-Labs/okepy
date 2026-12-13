@@ -21,10 +21,12 @@ def test_detects_known_token_formats():
     assert rules(f'AWS_KEY = "{AWS}"') == ["secrets/aws-access-key"]
     assert rules(f'client = OpenAI(api_key="{OPENAI}")') == ["secrets/openai-key"]
     assert rules(f"token: {GH}") == ["secrets/github-token"]
+    # okepy: ignore[secrets]  (test fixture)
     assert rules("-----BEGIN RSA PRIVATE KEY-----") == ["secrets/private-key"]
 
 
 def test_detects_database_url_with_password():
+    # okepy: ignore[secrets]  (test fixture)
     assert rules('DATABASE_URL = "postgres://admin:Sup3rS3cret9@db.example.io:5432/app"') == [
         "secrets/database-url"
     ]
@@ -71,7 +73,9 @@ def test_real_world_false_positives_are_ignored():
 
 
 def test_local_db_password_is_low_and_remote_is_high():
+    # okepy: ignore[secrets]  (test fixture)
     local = scan_text('URL = "postgres://app:Xk92jfL0qp@localhost/app"', "app/db.py")
+    # okepy: ignore[secrets]  (test fixture)
     remote = scan_text('URL = "postgres://app:Xk92jfL0qp@prod.db.io/app"', "app/db.py")
     assert local[0].severity.value == "low" and remote[0].severity.value == "high"
 
