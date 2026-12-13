@@ -229,3 +229,23 @@ okepy is repositioned as the safety check for AI-written Python backends (see `d
 
 ### Next (Phase B)
 - Route map with auth coverage (FastAPI, Flask, Django/DRF) and route diffs between refs.
+
+---
+
+## Pivot Phase B (2026-12-13): route map
+
+### Added
+- `src/okepy/routes/`: a static route map. `ModuleIndex` indexes the project's modules and resolves imports (including relative imports and `src/` layouts). Extractors for FastAPI (`fastapi.py`), Flask (`flask.py`) and Django/DRF (`django.py`) each produce `Route` objects with methods, full path, handler, location, and `auth` (`required` / `public` / `unknown`) plus what protects it and whether it checks a role.
+- `okepy routes`: a table, `--json`, `--public`, `--framework`, and `--since <ref>`, which diffs against the ref via `git archive` and exits 1 when an endpoint lost protection.
+- A `routes` check pack: `routes/public-admin`, `routes/public-write`, `routes/admin-without-role-check`, `routes/public-signup`, and in `--since` mode `routes/lost-login` and `routes/lost-role-check`. These are kept even when the route's own lines didn't change (`Finding.from_diff`).
+
+### Fixed along the way
+- The Python parser now tolerates syntax newer than the running interpreter (e.g. PEP 758 `except A, B:`). Before, such files were silently skipped.
+- `--since` now works when the scanned folder is a subfolder of the repo (`git diff --relative`).
+- The slow Django test now runs `manage.py check` in the generated project's own venv, so it passes in CI.
+
+### Validated
+On fastapi/full-stack-fastapi-template, nsidnev/fastapi-realworld-example-app, miguelgrinberg/microblog, gothinkster/django-realworld-example-app and HackSoftware/Django-Styleguide-Example, every route's login status matched the source. False results found there now have regression tests: optional logins (`required=False`), `require_POST` read as auth, `OAuth2PasswordRequestForm` read as auth, sign-up endpoints, and trailing slashes under `include()`.
+
+### Next (Phase C)
+- Agent hooks (Claude Code, Cursor, Codex), `okepy mcp`, and a GitHub Action with PR comments and SARIF.

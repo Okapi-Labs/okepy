@@ -125,10 +125,11 @@ Each finding contains: **what**, **why it matters (one sentence, no jargon)**, *
 - [x] Terminal report, `--json`, `--fix-prompt`
 - [x] `--since <ref>` diff mode (git)
 
-**Phase B: route map (≈2 weeks) → 0.4**
-- [ ] AST route extraction for FastAPI, Flask, Django URLconf/DRF routers
-- [ ] Auth coverage analysis + `okepy routes`
-- [ ] Route diff between two git refs
+**Phase B: route map → 0.4** *(done 2026-12-13)*
+- [x] AST route extraction for FastAPI, Flask, Django URLconf/DRF routers
+- [x] Auth coverage analysis + `okepy routes`
+- [x] Route diff between two git refs
+- [ ] Later: IDOR hints (lookups by id without an owner filter), auth done in custom middleware
 
 **Phase C: in the loop (≈1 week) → 0.5**
 - [ ] `okepy hook install` for Claude Code (PreToolUse on `pip/uv add` and a Stop-time check), Cursor, Codex
