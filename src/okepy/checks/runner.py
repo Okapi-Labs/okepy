@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from okepy.checks.base import Check, CheckContext, all_checks
+from okepy.checks.git import changed_lines
 from okepy.checks.models import Finding, Severity
 
 Verdict = Literal["ship", "review", "block"]
@@ -60,10 +61,19 @@ def sort_findings(findings: list[Finding]) -> list[Finding]:
     return sorted(findings, key=lambda f: (f.severity.rank, f.file or "", f.line or 0, f.rule))
 
 
+def in_changes(finding: Finding, changed: dict[str, set[int] | None]) -> bool:
+    """True if the finding sits in a changed file (and on a changed line, when it has one)."""
+    if finding.file is None or finding.file not in changed:
+        return False
+    lines = changed[finding.file]
+    return lines is None or finding.line is None or finding.line in lines
+
+
 def run_checks(
     root: Path,
     *,
     offline: bool = False,
+    since: str | None = None,
     checks: list[Check] | None = None,
     only: list[str] | None = None,
 ) -> Report:
@@ -71,12 +81,14 @@ def run_checks(
     from okepy.inspector.engine import ProjectInspector
 
     root = root.resolve()
+    changed = changed_lines(root, since) if since else None  # raises GitError
     profile = ProjectInspector(root).inspect()
     ctx = CheckContext(
         root=root,
         framework=profile.framework,
         dependencies=profile.dependencies,
         offline=offline,
+        changed_files=set(changed) if changed is not None else None,
     )
 
     selected = checks if checks is not None else all_checks()
@@ -91,6 +103,8 @@ def run_checks(
         except Exception as exc:  # a broken check must never hide the others
             errors[check.name] = f"{type(exc).__name__}: {exc}"
 
+    if changed is not None:
+        findings = [f for f in findings if in_changes(f, changed)]
     findings = sort_findings(dedupe(findings))
     return Report(
         project=root.name,
@@ -102,4 +116,5 @@ def run_checks(
         checks_run=[c.name for c in selected],
         errors=errors,
         offline=offline,
+        since=since,
     )

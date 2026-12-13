@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 from functools import lru_cache
 from pathlib import Path
@@ -42,3 +43,55 @@ def is_ignored(root: Path, rel_path: str) -> bool | None:
         return None
     res = _git(root, "check-ignore", "-q", rel_path)
     return bool(res and res.returncode == 0)
+
+
+class GitError(RuntimeError):
+    """Raised when a diff can't be computed (not a repo, unknown ref, ...)."""
+
+
+HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+
+
+def parse_diff(diff: str) -> dict[str, set[int]]:
+    """Map each file in a `git diff -U0` to the line numbers it added or changed."""
+    changed: dict[str, set[int]] = {}
+    current: str | None = None
+    for line in diff.splitlines():
+        if line.startswith("+++ "):
+            path = line[4:].strip()
+            current = path[2:] if path.startswith("b/") else None
+            if current is not None:
+                changed.setdefault(current, set())
+        elif current is not None and (m := HUNK.match(line)):
+            start, count = int(m.group(1)), int(m.group(2) or "1")
+            changed[current].update(range(start, start + count))
+    return changed
+
+
+def changed_lines(root: Path, ref: str) -> dict[str, set[int] | None]:
+    """Lines added or changed since ``ref`` (its merge-base with HEAD), including uncommitted work.
+
+    A value of None means the whole file is new (untracked).
+    """
+    if not is_repo(root):
+        raise GitError(f"{root} is not a git repository")
+    base = _git(root, "merge-base", ref, "HEAD")
+    if not base or base.returncode != 0:
+        verify = _git(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+        if not verify or verify.returncode != 0:
+            raise GitError(f"Unknown git ref: {ref}")
+        base_ref = ref
+    else:
+        base_ref = base.stdout.strip()
+
+    diff = _git(root, "diff", "-U0", "--no-color", "--no-ext-diff", "--diff-filter=ACMR", base_ref)
+    if not diff or diff.returncode != 0:
+        raise GitError(f"git diff failed: {diff.stderr.strip() if diff else 'git not found'}")
+    result: dict[str, set[int] | None] = dict(parse_diff(diff.stdout))
+
+    untracked = _git(root, "ls-files", "--others", "--exclude-standard", "-z")
+    if untracked and untracked.returncode == 0:
+        for path in untracked.stdout.split("\0"):
+            if path:
+                result[path] = None
+    return result

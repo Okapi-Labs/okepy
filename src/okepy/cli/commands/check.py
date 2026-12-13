@@ -7,6 +7,7 @@ from pathlib import Path
 
 import typer
 
+from okepy.checks.git import GitError
 from okepy.checks.models import Severity
 from okepy.checks.render.prompt import fix_prompt
 from okepy.checks.render.terminal import render
@@ -31,6 +32,12 @@ def should_fail(findings_severities: list[Severity], fail_on: FailOn) -> bool:
 
 def check_cmd(
     path: Path = typer.Argument(Path("."), help="Project folder to check."),
+    since: str = typer.Option(
+        None,
+        "--since",
+        help="Only report problems in lines changed since this git ref (e.g. main, HEAD~3), "
+        "including uncommitted changes.",
+    ),
     offline: bool = typer.Option(False, "--offline", help="Don't contact PyPI."),
     only: list[str] = typer.Option(
         None, "--only", help="Run only these checks (repeatable), e.g. --only secrets."
@@ -52,7 +59,11 @@ def check_cmd(
         error(f"Not a folder: {root}")
         raise typer.Exit(code=2)
 
-    report = run_checks(root, offline=offline, only=only or None)
+    try:
+        report = run_checks(root, offline=offline, since=since, only=only or None)
+    except GitError as exc:
+        error(str(exc))
+        raise typer.Exit(code=2) from exc
     if json_output:
         print(report.model_dump_json(indent=2))
     elif prompt:
