@@ -94,3 +94,21 @@ def test_route_details(tmp_path: Path):
     assert route.file == "app/routes/items.py" and route.line == 6
     assert route.auth_via == "Depends(Principal)"
     assert route.framework == "FastAPI"
+
+
+def test_optional_login_is_not_protection(tmp_path: Path):
+    _w(
+        tmp_path,
+        "main.py",
+        "from fastapi import FastAPI, Depends\n"
+        "app = FastAPI()\n"
+        "def get_current_user_authorizer(*, required: bool = True): ...\n"
+        "@app.get('/feed')\n"
+        "def feed(user = Depends(get_current_user_authorizer(required=False))): ...\n"
+        "@app.post('/posts')\n"
+        "def create(user = Depends(get_current_user_authorizer())): ...\n",
+    )
+    assert table(tmp_path) == {
+        ("GET", "/feed"): ("public", False),
+        ("POST", "/posts"): ("required", False),
+    }

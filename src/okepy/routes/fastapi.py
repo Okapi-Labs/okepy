@@ -83,6 +83,18 @@ def _annotated_dep(node: ast.AST | None) -> ast.AST | None:
     return None
 
 
+def _optional_call(expr: ast.AST) -> bool:
+    if not isinstance(expr, ast.Call):
+        return False
+    for k in expr.keywords:
+        value = literal(k.value)
+        if k.arg in ("required", "auto_error", "strict") and value is False:
+            return True
+        if k.arg == "optional" and value is True:
+            return True
+    return False
+
+
 class FastAPIExtractor:
     def __init__(self, index: ModuleIndex) -> None:
         self.index = index
@@ -149,6 +161,11 @@ class FastAPIExtractor:
     def dep_is_auth(self, dep: Dep, depth: int = 0) -> tuple[bool, bool]:
         """(protects the route?, checks a role?) for one dependency."""
         name = dep.name
+        if _optional_call(dep.expr):
+            return (
+                False,
+                False,
+            )  # e.g. get_current_user_authorizer(required=False): login is optional
         cache_key = (dep.mod.name, name)
         if cache_key in self._auth_cache:
             return self._auth_cache[cache_key]
