@@ -209,3 +209,43 @@
 - Attached `okepy-0.2.0-py3-none-any.whl` to the existing `0.2.0` release so the GitHub-asset path works now.
 - Deleted orphan remote tags `v0.2.1`/`v0.2.2` (created by the broken autorelease, never released).
 
+
+---
+
+## Pivot Phase A (2026-12-13): `okepy check`
+
+okepy is repositioned as the safety check for AI-written Python backends (see `docs/PIVOT.md`).
+
+### Added
+- `src/okepy/checks/`: the check framework (`Check`, `Finding`, `Severity`, registry, `CheckContext`), runner, score (100 minus severity penalties) and verdict (`ship` / `review` / `block`).
+- Packs (`checks/packs/`): `secrets`, `agent-files`, `dependencies` (PyPI lookup with a 24h on-disk cache, brand-new packages, typosquats, unpinned deps), `production-config` (Django settings, DRF permissions, CORS in Django/FastAPI/Flask, Flask debug and secret keys). All rules are listed in `docs/CHECKS.md`.
+- `okepy check` CLI: `--since <ref>` (only changed lines, including uncommitted work), `--json`, `--fix-prompt`, `--fail-on`, `--only`, `--offline`, `--verbose`. Exit codes: 1 = findings at or above `--fail-on`, 2 = usage error.
+- Suppressions: `# okepy: ignore[rule]` on the line or on the line above, and `[tool.okepy] ignore` / `allow-packages`.
+- CI runs `okepy check .` on this repo.
+
+### Validated
+- Ran against fastapi/full-stack-fastapi-template and HackSoftware/Django-Styleguide-Example to remove false positives (URL settings, default dev credentials, placeholder-only `.env`, doc examples, test fixtures). Regression tests cover each case.
+- Test suite passes on Python 3.10 and 3.12.
+
+### Next (Phase B)
+- Route map with auth coverage (FastAPI, Flask, Django/DRF) and route diffs between refs.
+
+---
+
+## Pivot Phase B (2026-12-13): route map
+
+### Added
+- `src/okepy/routes/`: a static route map. `ModuleIndex` indexes the project's modules and resolves imports (including relative imports and `src/` layouts). Extractors for FastAPI (`fastapi.py`), Flask (`flask.py`) and Django/DRF (`django.py`) each produce `Route` objects with methods, full path, handler, location, and `auth` (`required` / `public` / `unknown`) plus what protects it and whether it checks a role.
+- `okepy routes`: a table, `--json`, `--public`, `--framework`, and `--since <ref>`, which diffs against the ref via `git archive` and exits 1 when an endpoint lost protection.
+- A `routes` check pack: `routes/public-admin`, `routes/public-write`, `routes/admin-without-role-check`, `routes/public-signup`, and in `--since` mode `routes/lost-login` and `routes/lost-role-check`. These are kept even when the route's own lines didn't change (`Finding.from_diff`).
+
+### Fixed along the way
+- The Python parser now tolerates syntax newer than the running interpreter (e.g. PEP 758 `except A, B:`). Before, such files were silently skipped.
+- `--since` now works when the scanned folder is a subfolder of the repo (`git diff --relative`).
+- The slow Django test now runs `manage.py check` in the generated project's own venv, so it passes in CI.
+
+### Validated
+On fastapi/full-stack-fastapi-template, nsidnev/fastapi-realworld-example-app, miguelgrinberg/microblog, gothinkster/django-realworld-example-app and HackSoftware/Django-Styleguide-Example, every route's login status matched the source. False results found there now have regression tests: optional logins (`required=False`), `require_POST` read as auth, `OAuth2PasswordRequestForm` read as auth, sign-up endpoints, and trailing slashes under `include()`.
+
+### Next (Phase C)
+- Agent hooks (Claude Code, Cursor, Codex), `okepy mcp`, and a GitHub Action with PR comments and SARIF.

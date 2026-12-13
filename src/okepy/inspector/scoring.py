@@ -5,7 +5,9 @@ from __future__ import annotations
 from okepy.inspector.models import ProjectProfile
 
 
-def calculate_maturity_score_and_recommendations(profile: ProjectProfile) -> tuple[int, list[str], dict[str, int]]:
+def calculate_maturity_score_and_recommendations(
+    profile: ProjectProfile,
+) -> tuple[int, list[str], dict[str, int]]:
     """Compute 0-100 maturity score and ordered recommendations based on ProjectProfile fields."""
     breakdown = {}
     recommendations = []
@@ -29,7 +31,9 @@ def calculate_maturity_score_and_recommendations(profile: ProjectProfile) -> tup
         breakdown["env_config"] = 15
     elif profile.env_config in ("python-dotenv", ".env file"):
         breakdown["env_config"] = 10
-        recommendations.append("Improve environment configuration with typed settings (e.g. pydantic-settings)")
+        recommendations.append(
+            "Improve environment configuration with typed settings (e.g. pydantic-settings)"
+        )
     else:
         breakdown["env_config"] = 0
         recommendations.append("Improve environment configuration with structured .env / settings")
@@ -70,6 +74,6 @@ def calculate_maturity_score_and_recommendations(profile: ProjectProfile) -> tup
         recommendations.append("Configure a database or ORM integration")
 
     total_score = min(100, sum(breakdown.values()))
-    formatted_recs = [f"[{i+1}] {rec}" for i, rec in enumerate(recommendations)]
+    formatted_recs = [f"[{i + 1}] {rec}" for i, rec in enumerate(recommendations)]
 
     return total_score, formatted_recs, breakdown
