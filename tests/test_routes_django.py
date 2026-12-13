@@ -113,3 +113,13 @@ def test_drf_default_permission_applies(tmp_path: Path):
     project(tmp_path, drf_default="rest_framework.permissions.IsAuthenticated")
     stats = table(tmp_path)[("GET", "/api/stats/")]
     assert stats == ("required", False)
+
+
+def test_readable_regex():
+    from okepy.routes.django import readable_regex
+
+    assert (
+        readable_regex(r"^articles/(?P<article_slug>[-\w]+)/comments/?$")
+        == "articles/<article_slug>/comments/"
+    )
+    assert readable_regex(r"^(?P<pk>[\d]+)/$") == "<pk>/"

@@ -66,6 +66,15 @@ NOT_GUARD = {
 }
 
 
+NAMED_GROUP = re.compile(r"\(\?P<(\w+)>[^()]*(?:\([^()]*\)[^()]*)*\)")
+
+
+def readable_regex(pattern: str) -> str:
+    """'^articles/(?P<slug>[-\\w]+)/?$' -> 'articles/<slug>/'"""
+    value = NAMED_GROUP.sub(lambda m: f"<{m.group(1)}>", pattern.lstrip("^").rstrip("$"))
+    return value[:-2] + "/" if value.endswith("/?") else value
+
+
 class DjangoExtractor:
     def __init__(self, index: ModuleIndex) -> None:
         self.index = index
@@ -210,7 +219,7 @@ class DjangoExtractor:
         if not isinstance(value, str):
             return "{?}"
         if call_name(call).split(".")[-1] != "path":
-            value = value.lstrip("^").rstrip("$")
+            value = readable_regex(value)
         return value
 
     def _entry(self, mod: Module, call: ast.Call, prefix: str, depth: int) -> None:
