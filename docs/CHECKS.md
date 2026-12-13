@@ -78,6 +78,24 @@ allow-packages = ["acme-internal-sdk"]
 Settings files for local, dev and test environments (`settings/local.py`, `dev.py`, `test.py`, …) and
 test files are skipped.
 
+## routes: who can call your endpoints
+
+Built on the same route map as `okepy routes`. Paths that are public on purpose (login, logout,
+sign-up, token, refresh, password reset, verify, webhooks, health checks, OAuth callbacks, docs) are skipped.
+
+| Rule | Severity | What it finds |
+|---|---|---|
+| `routes/public-admin` | critical | An admin-looking path (`/admin`, `/internal`, `/staff`, `/manage`, …) with no login check |
+| `routes/public-write` | high | A `POST`/`PUT`/`PATCH`/`DELETE` endpoint with no login check (and `csrf_exempt` Django views that accept any method) |
+| `routes/admin-without-role-check` | medium | An admin-looking path that checks login but not an admin/staff/role/permission |
+| `routes/public-signup` | low | A public `POST` to a `users`/`accounts` collection. Sign-up is fine, but check its input can't set roles. |
+| `routes/lost-login` | critical | `--since` only: an endpoint that needed a login at the base ref and doesn't now |
+| `routes/lost-role-check` | high | `--since` only: an endpoint that checked an admin role at the base ref and doesn't now |
+
+The two `lost-…` rules compare the whole route map with the base ref, so they're reported even
+when the route's own lines didn't change (for example, when a shared dependency stopped checking
+the token).
+
 ## Ignoring findings
 
 On the same line, or in a comment on its own line directly above it:

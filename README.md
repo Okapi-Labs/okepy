@@ -61,9 +61,37 @@ What it checks:
 | **agent-files** | committed `.env` files, committed `.claude/settings.local.json`, literal tokens in `.mcp.json` and other agent configs, committed agent chat logs |
 | **dependencies** | packages that don't exist on PyPI (hallucinated), packages less than 30 days old, typosquats like `reqeusts`, unpinned deps with no lockfile |
 | **production-config** | Django `DEBUG`/`SECRET_KEY`/`ALLOWED_HOSTS`, DRF default `AllowAny`, insecure cookies, open CORS in Django/FastAPI/Flask, Flask debug mode and secret keys |
+| **routes** | endpoints that change data without a login, admin endpoints without a login or role check, and (with `--since`) endpoints that **lost** their login |
 
 Every rule, and how to silence one with `# okepy: ignore[rule]` or `[tool.okepy]`, is listed in
 [docs/CHECKS.md](docs/CHECKS.md).
+
+## See every endpoint and who can call it
+
+```bash
+okepy routes                     # every route, and whether it needs a login
+okepy routes --public            # only the ones anyone can call
+okepy routes --since main        # new routes, and routes that lost their login or role check
+okepy routes --json
+```
+
+```text
+ Method   Path                        Auth     Protected by                            Handler
+ POST     /api/v1/items/              login    Depends(CurrentUser)                    create_item
+ DELETE   /api/v1/users/{user_id}     role     Depends(get_current_active_superuser)   delete_user
+ POST     /api/v1/users/signup        public                                           register_user
+ GET      /api/v1/utils/health-check/ public                                           health_check
+23 routes · 19 need login · 4 public
+```
+
+okepy reads the code instead of running it. It follows routers and prefixes across files, and understands:
+
+- **FastAPI:** `Depends`/`Security` (including `Annotated` aliases like `CurrentUser`, OAuth2/API-key schemes, and dependencies of dependencies), router and `include_router` dependencies, and `required=False` optional logins
+- **Flask:** blueprints and their prefixes, `@login_required`/`@jwt_required` and other auth decorators, `before_request` guards, Flask-RESTful resources
+- **Django and DRF:** the URLconf `include()` tree, routers and viewsets (including `@action`), `permission_classes` (including inherited ones and `...OrReadOnly`), the DRF `DEFAULT_PERMISSION_CLASSES`, `LoginRequiredMixin`, `@login_required`, `LoginRequiredMiddleware`, and the admin
+
+It's static analysis, so treat "public" as "okepy found no login check". Custom middleware that
+checks auth for every request isn't detected yet.
 
 ### In CI
 
@@ -74,7 +102,9 @@ Every rule, and how to silence one with `# okepy: ignore[rule]` or `[tool.okepy]
 - run: pipx run okepy check --since origin/${{ github.base_ref }}
 ```
 
-Agent hooks, an MCP server and a GitHub Action with PR comments are next. See [docs/PIVOT.md](docs/PIVOT.md).
+`--since` also compares the route map with the base branch, so a PR that removes a login check fails
+even when the route's own lines didn't change. Agent hooks, an MCP server and a GitHub Action with PR
+comments are next. See [docs/PIVOT.md](docs/PIVOT.md).
 
 ## Install
 
