@@ -66,6 +66,19 @@ def parse_diff(diff: str) -> dict[str, set[int]]:
     return changed
 
 
+def merge_base(root: Path, ref: str) -> str:
+    """The commit to compare against: merge-base of ``ref`` and HEAD, or ``ref`` itself."""
+    if not is_repo(root):
+        raise GitError(f"{root} is not a git repository")
+    base = _git(root, "merge-base", ref, "HEAD")
+    if base and base.returncode == 0:
+        return base.stdout.strip()
+    verify = _git(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+    if not verify or verify.returncode != 0:
+        raise GitError(f"Unknown git ref: {ref}")
+    return ref
+
+
 def changed_lines(root: Path, ref: str) -> dict[str, set[int] | None]:
     """Lines added or changed since ``ref`` (its merge-base with HEAD), including uncommitted work.
 
@@ -73,16 +86,18 @@ def changed_lines(root: Path, ref: str) -> dict[str, set[int] | None]:
     """
     if not is_repo(root):
         raise GitError(f"{root} is not a git repository")
-    base = _git(root, "merge-base", ref, "HEAD")
-    if not base or base.returncode != 0:
-        verify = _git(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
-        if not verify or verify.returncode != 0:
-            raise GitError(f"Unknown git ref: {ref}")
-        base_ref = ref
-    else:
-        base_ref = base.stdout.strip()
-
-    diff = _git(root, "diff", "-U0", "--no-color", "--no-ext-diff", "--diff-filter=ACMR", base_ref)
+    base_ref = merge_base(root, ref)
+    # --relative: paths relative to `root` (which may be a subfolder of the repo), like findings.
+    diff = _git(
+        root,
+        "diff",
+        "-U0",
+        "--no-color",
+        "--no-ext-diff",
+        "--relative",
+        "--diff-filter=ACMR",
+        base_ref,
+    )
     if not diff or diff.returncode != 0:
         raise GitError(f"git diff failed: {diff.stderr.strip() if diff else 'git not found'}")
     result: dict[str, set[int] | None] = dict(parse_diff(diff.stdout))

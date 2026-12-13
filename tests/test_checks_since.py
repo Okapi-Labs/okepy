@@ -60,3 +60,16 @@ def test_bad_ref_and_non_repo(repo: Path, tmp_path_factory):
 def test_cli_bad_ref_exits_2(repo: Path):
     result = CliRunner().invoke(app, ["check", str(repo), "--since", "nope", "--offline"])
     assert result.exit_code == 2
+
+
+def test_since_in_a_subfolder(repo: Path):
+    sub = repo / "backend"
+    sub.mkdir()
+    (sub / "settings.py").write_text("INSTALLED_APPS = []\n")
+    sh(repo, "add", "-A")
+    sh(repo, "commit", "-qm", "sub")
+    with (sub / "settings.py").open("a") as fh:
+        fh.write("DEBUG = True\n")
+    assert changed_lines(sub, "HEAD") == {"settings.py": {2}}
+    rules = {f.rule for f in run_checks(sub, offline=True, since="HEAD").findings}
+    assert rules == {"config/django-debug-on"}
