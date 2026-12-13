@@ -11,7 +11,8 @@ from okepy.routes.modules import ModuleIndex
 
 def join_paths(*parts: str) -> str:
     path = "/".join(p.strip("/") for p in parts if p and p.strip("/"))
-    trailing = bool(parts) and parts[-1].endswith("/") and path != ""
+    last = next((p for p in reversed(parts) if p), "")
+    trailing = last.endswith("/") and path != ""
     return "/" + path + ("/" if trailing else "")
 
 

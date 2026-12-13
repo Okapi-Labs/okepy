@@ -65,3 +65,13 @@ def test_module_index_resolves_imports(tmp_path: Path):
     assert attr == "get_current_user"
     owner, node = index.definition(main, "gcu")
     assert node.name == "get_current_user"
+
+
+def test_join_paths():
+    from okepy.routes.common import join_paths
+
+    assert join_paths("/api/users/", "") == "/api/users/"
+    assert join_paths("/items", "/") == "/items/"
+    assert join_paths("", "/health") == "/health"
+    assert join_paths("api/", "v1/", "x") == "/api/v1/x"
+    assert join_paths("", "") == "/"
