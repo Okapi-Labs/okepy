@@ -9,8 +9,10 @@ import typer
 from rich.markup import escape
 from rich.table import Table
 
+from okepy.checks.git import GitError
 from okepy.routes import Route, extract_routes
 from okepy.routes.auth import is_admin_path, public_by_design
+from okepy.routes.diff import RouteChange, route_changes_since
 from okepy.utils.console import console, error
 
 AUTH_LABEL = {
@@ -75,6 +77,49 @@ def summary(routes: list[Route]) -> str:
     return line
 
 
+CHANGE_STYLE = {
+    "lost-login": ("[bold red]✗ lost login[/]", "new"),
+    "lost-role-check": ("[red]! lost role check[/]", "new"),
+    "added": ("[cyan]+ added[/]", "new"),
+    "gained-login": ("[green]✓ gained login[/]", "new"),
+    "removed": ("[dim]- removed[/]", "old"),
+}
+
+
+def render_changes(changes: list[RouteChange], ref: str) -> None:
+    if not changes:
+        console.print(f"No route changes since [bold]{escape(ref)}[/].")
+        return
+    table = Table(title=f"Route changes since {ref}", title_justify="left", border_style="dim")
+    table.add_column("Change", no_wrap=True)
+    table.add_column("Method", style="bold", no_wrap=True)
+    table.add_column("Path", overflow="fold")
+    table.add_column("Auth now", no_wrap=True)
+    table.add_column("Details", style="dim", overflow="fold")
+    table.add_column("Location", style="dim", overflow="fold")
+    for c in changes:
+        label, side = CHANGE_STYLE[c.kind]
+        route = c.new if side == "new" else c.old
+        details = ""
+        if c.kind in ("lost-login", "lost-role-check") and c.old:
+            details = f"was {c.old.auth_via}"
+        elif c.kind == "gained-login" and c.new:
+            details = c.new.auth_via or ""
+        auth = auth_label(c.new) if c.new else ""
+        if c.kind == "added" and c.new and risky(c.new):
+            auth += " [bold red]![/]"
+        loc = (
+            f"{route.file}:{route.line}" if route and route.line else (route.file if route else "")
+        )
+        table.add_row(label, c.method, escape(c.path), auth, escape(details), loc)
+    console.print(table)
+    lost = sum(c.kind in ("lost-login", "lost-role-check") for c in changes)
+    if lost:
+        console.print(
+            f"[bold red]{lost} endpoint(s) lost protection.[/] Check these before merging."
+        )
+
+
 def routes_cmd(
     path: Path = typer.Argument(Path("."), help="Project folder."),
     json_output: bool = typer.Option(False, "--json", help="Print routes as JSON."),
@@ -82,12 +127,31 @@ def routes_cmd(
         False, "--public", help="Only show routes that don't need a login."
     ),
     framework: str = typer.Option(None, "--framework", help="Only show routes of one framework."),
+    since: str = typer.Option(
+        None,
+        "--since",
+        help="Show what changed since this git ref (e.g. main): new routes and lost logins.",
+    ),
 ) -> None:
     """List every endpoint in a FastAPI, Flask or Django project and whether it needs a login."""
     root = path.resolve()
     if not root.is_dir():
         error(f"Not a folder: {root}")
         raise typer.Exit(code=2)
+
+    if since:
+        try:
+            changes = route_changes_since(root, since)
+        except GitError as exc:
+            error(str(exc))
+            raise typer.Exit(code=2) from exc
+        if json_output:
+            print(json.dumps([c.model_dump() for c in changes], indent=2))
+        else:
+            render_changes(changes, since)
+        if any(c.kind in ("lost-login", "lost-role-check") for c in changes):
+            raise typer.Exit(code=1)
+        return
 
     routes = extract_routes(root)
     if framework:

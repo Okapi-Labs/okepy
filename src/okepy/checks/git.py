@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import io
 import re
 import subprocess
+import tarfile
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 
@@ -108,3 +113,32 @@ def changed_lines(root: Path, ref: str) -> dict[str, set[int] | None]:
             if path:
                 result[path] = None
     return result
+
+
+@contextmanager
+def tree_at(root: Path, ref: str) -> Iterator[Path]:
+    """Check out the files of ``root`` as they were at ``ref`` (merge-base) into a temporary folder."""
+    base = merge_base(root, ref)
+    try:
+        res = subprocess.run(
+            ["git", "-C", str(root), "archive", "--format=tar", base, "--", "."],
+            capture_output=True,
+            timeout=120,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise GitError(f"git archive failed: {exc}") from exc
+    if res.returncode != 0:
+        raise GitError(f"git archive failed: {res.stderr.decode(errors='replace').strip()}")
+    with tempfile.TemporaryDirectory(prefix="okepy-ref-") as tmp:
+        with tarfile.open(fileobj=io.BytesIO(res.stdout)) as tar:
+            members = [
+                m
+                for m in tar.getmembers()
+                if (m.isfile() or m.isdir())
+                and not m.name.startswith(("/", ".."))
+                and ".." not in Path(m.name).parts
+            ]
+            tar.extractall(tmp, members=members)  # noqa: S202 - members are filtered above
+        # Run from `root`, `git archive -- .` stores paths relative to root.
+        yield Path(tmp)
