@@ -116,14 +116,14 @@ Each finding contains: **what**, **why it matters (one sentence, no jargon)**, *
 
 ## 7. Plan
 
-**Phase A: core (≈2 weeks) → release 0.3 "check"**
-- [ ] `checks/` framework: a `Check` ABC, a `Finding` model, a registry, and a severity model
-- [ ] Reuse `inspector/` for project profiling
-- [ ] Secrets pack (including agent files)
-- [ ] Dependency trust pack (PyPI lookup + cache + typosquat distance)
-- [ ] Production config pack (Django + FastAPI + Flask)
-- [ ] Terminal report, `--json`, `--fix-prompt`
-- [ ] `--since <ref>` diff mode (git)
+**Phase A: core → release 0.3 "check"** *(done 2026-12-13)*
+- [x] `checks/` framework: a `Check` ABC, a `Finding` model, a registry, and a severity model
+- [x] Reuse `inspector/` for project profiling
+- [x] Secrets pack (including agent files)
+- [x] Dependency trust pack (PyPI lookup + cache + typosquat distance)
+- [x] Production config pack (Django + FastAPI + Flask)
+- [x] Terminal report, `--json`, `--fix-prompt`
+- [x] `--since <ref>` diff mode (git)
 
 **Phase B: route map (≈2 weeks) → 0.4**
 - [ ] AST route extraction for FastAPI, Flask, Django URLconf/DRF routers
