@@ -21,6 +21,8 @@ def allowed_packages(ctx: CheckContext) -> set[str]:
 def trust_findings(dep: Dependency, info: PackageInfo) -> list[Finding]:
     """Findings for one dependency, given what PyPI says about it."""
     if not info.exists:
+        target = lookalike_of(dep.name)
+        hint = f"Did you mean `{target}`? " if target else ""
         return [
             Finding(
                 rule="deps/not-on-pypi",
@@ -31,7 +33,7 @@ def trust_findings(dep: Dependency, info: PackageInfo) -> list[Finding]:
                     "(slopsquatting), and pip runs a package's code during install."
                 ),
                 fix=(
-                    f"Do not install `{dep.raw}`. Find the real package that provides this feature and use it instead. "
+                    f"Do not install `{dep.raw}`. {hint}Find the real package that provides this feature and use it instead. "
                     "If it comes from a private index, add it to `[tool.okepy] allow-packages`."
                 ),
                 file=dep.file,

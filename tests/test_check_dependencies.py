@@ -99,3 +99,12 @@ def test_typosquat_names(tmp_path: Path):
 
     (tmp_path / "requirements.txt").write_text("reqeusts==2.0\n")
     assert run(tmp_path, FakeClient({}), offline=True) == ["deps/typosquat"]
+
+
+def test_missing_lookalike_suggests_real_package(tmp_path: Path):
+    from okepy.checks import CheckContext as Ctx
+
+    (tmp_path / "requirements.txt").write_text("reqeusts==2.0\n")
+    found = DependencyTrustCheck(FakeClient({})).run(Ctx(root=tmp_path))
+    missing = next(f for f in found if f.rule == "deps/not-on-pypi")
+    assert "Did you mean `requests`?" in missing.fix
