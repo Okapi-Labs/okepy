@@ -22,6 +22,8 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest -m "not slow"
+      - name: okepy check (dogfood)
+        run: okepy check .
 
   integration-slow:
     runs-on: ubuntu-latest
