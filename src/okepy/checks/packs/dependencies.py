@@ -6,6 +6,7 @@ from okepy.checks.base import Check, CheckContext, register
 from okepy.checks.deps import Dependency, find_dependencies, has_lockfile, normalize
 from okepy.checks.models import Finding, Severity
 from okepy.checks.pypi import PackageInfo, PyPIClient
+from okepy.checks.typosquat import lookalike_of
 from okepy.inspector.parsers import parse_pyproject
 
 NEW_PACKAGE_DAYS = 30
@@ -70,8 +71,23 @@ class DependencyTrustCheck(Check):
         if not deps:
             return findings
 
+        allowed = allowed_packages(ctx)
+        for dep in deps:
+            target = None if dep.name in allowed else lookalike_of(dep.name)
+            if target:
+                findings.append(
+                    Finding(
+                        rule="deps/typosquat",
+                        title=f"`{dep.raw}` looks like a misspelling of `{target}`",
+                        severity=Severity.HIGH,
+                        why="Look-alike names are a common way to ship malware, and agents mistype package names too.",
+                        fix=f"If you meant `{target}`, replace it. If `{dep.raw}` is intentional, add it to `[tool.okepy] allow-packages`.",
+                        file=dep.file,
+                        line=dep.line,
+                    )
+                )
+
         if not ctx.offline:
-            allowed = allowed_packages(ctx)
             to_check = [d for d in deps if d.name not in allowed]
             infos = (self.client or PyPIClient()).lookup_many([d.name for d in to_check])
             for dep in to_check:

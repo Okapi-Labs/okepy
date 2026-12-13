@@ -79,3 +79,17 @@ def test_from_json_and_cache(tmp_path: Path):
     assert client._cached("y") == info
     cached = json.loads((tmp_path / "y.json").read_text())
     assert cached["exists"] is True
+
+
+def test_typosquat_names(tmp_path: Path):
+    from okepy.checks.typosquat import edit_distance, lookalike_of
+
+    assert edit_distance("reqeusts", "requests") == 1
+    assert lookalike_of("reqeusts") == "requests"
+    assert lookalike_of("py-jwt") == "pyjwt"
+    assert lookalike_of("djangorestframwork") == "djangorestframework"
+    assert lookalike_of("requests") is None
+    assert lookalike_of("my-company-utils") is None
+
+    (tmp_path / "requirements.txt").write_text("reqeusts==2.0\n")
+    assert run(tmp_path, FakeClient({}), offline=True) == ["deps/typosquat"]
