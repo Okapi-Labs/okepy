@@ -7,7 +7,6 @@ depending on whether the ``auth`` feature is selected.
 from __future__ import annotations
 
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -23,6 +22,7 @@ from okepy.core.config import (
     default_config,
 )
 from okepy.core.context import build_context
+from okepy.core.generator import Generator
 from okepy.features import AuthFeature, JWTFeature, RedisFeature, RefreshTokenFeature  # noqa: F401
 from okepy.frameworks.django import DjangoFramework
 
@@ -110,12 +110,16 @@ def test_no_auth_health_check_accessible(tmp_path):
         deployment=Deployment.NONE,
     )
     ctx = build_context(cfg, base_dir=tmp_path)
-    DjangoFramework().scaffold(ctx)
+    # Full pipeline: creates the project's own venv and installs its dependencies,
+    # so the check doesn't depend on Django being installed next to okepy.
+    Generator(ctx).generate()
     # Create a minimal .env so decouple doesn't complain
     (ctx.project_dir / ".env").write_text("SECRET_KEY=test\nDEBUG=True\n")
-    # Run manage.py check
+    python = ctx.project_dir / ".venv" / "bin" / "python"
+    if not python.exists():
+        python = ctx.project_dir / ".venv" / "Scripts" / "python.exe"
     result = subprocess.run(
-        [sys.executable, "manage.py", "check"],
+        [str(python), "manage.py", "check"],
         cwd=ctx.project_dir,
         capture_output=True,
         text=True,
