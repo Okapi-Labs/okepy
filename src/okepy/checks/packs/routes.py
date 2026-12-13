@@ -8,6 +8,7 @@ from okepy.checks.base import Check, CheckContext, register
 from okepy.checks.models import Finding, Severity
 from okepy.routes import Route, extract_routes
 from okepy.routes.auth import is_admin_path, public_by_design
+from okepy.routes.diff import RouteChange, route_changes_since
 from okepy.routes.modules import ModuleIndex
 
 FIX_LOGIN = {
@@ -87,6 +88,34 @@ def route_findings(routes: list[Route]) -> list[Finding]:
     return findings
 
 
+def change_findings(changes: list[RouteChange]) -> list[Finding]:
+    out: list[Finding] = []
+    for c in changes:
+        if c.kind not in ("lost-login", "lost-role-check") or c.new is None or c.old is None:
+            continue
+        lost_login = c.kind == "lost-login"
+        out.append(
+            Finding(
+                rule="routes/lost-login" if lost_login else "routes/lost-role-check",
+                title=(
+                    f"`{c.method} {c.path}` no longer requires a login"
+                    if lost_login
+                    else f"`{c.method} {c.path}` no longer checks for an admin role"
+                ),
+                severity=Severity.CRITICAL if lost_login else Severity.HIGH,
+                why=(
+                    f"It was protected by {c.old.auth_via} before these changes. Agents sometimes remove or "
+                    "rename auth while refactoring."
+                ),
+                fix=f"Restore the protection ({c.old.auth_via}) unless removing it was intended.",
+                file=c.new.file,
+                line=c.new.line,
+                from_diff=True,
+            )
+        )
+    return out
+
+
 @register
 class RoutesCheck(Check):
     name = "routes"
@@ -94,4 +123,7 @@ class RoutesCheck(Check):
 
     def run(self, ctx: CheckContext) -> list[Finding]:
         index = ModuleIndex(ctx.root, files=ctx.files())
-        return route_findings(extract_routes(ctx.root, index=index))
+        findings = route_findings(extract_routes(ctx.root, index=index))
+        if ctx.since:
+            findings += change_findings(route_changes_since(ctx.root, ctx.since))
+        return findings

@@ -139,6 +139,9 @@ def tree_at(root: Path, ref: str) -> Iterator[Path]:
                 and not m.name.startswith(("/", ".."))
                 and ".." not in Path(m.name).parts
             ]
-            tar.extractall(tmp, members=members)  # noqa: S202 - members are filtered above
+            if hasattr(tarfile, "data_filter"):
+                tar.extractall(tmp, members=members, filter="data")
+            else:  # Python < 3.10.12: members are already filtered above
+                tar.extractall(tmp, members=members)
         # Run from `root`, `git archive -- .` stores paths relative to root.
         yield Path(tmp)

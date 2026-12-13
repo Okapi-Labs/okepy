@@ -39,6 +39,10 @@ class Finding(BaseModel):
     fix: str = Field(description="What to do about it, written so an agent can act on it.")
     file: str | None = Field(default=None, description="Path relative to the project root.")
     line: int | None = Field(default=None, ge=1)
+    from_diff: bool = Field(
+        default=False,
+        description="Found by comparing with the --since ref, so it's shown even if its own lines didn't change.",
+    )
 
     @property
     def location(self) -> str:

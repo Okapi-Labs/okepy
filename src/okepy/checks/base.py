@@ -20,6 +20,7 @@ class CheckContext:
     dependencies: list[str] = field(default_factory=list)
     offline: bool = False
     changed_files: set[str] | None = None  # None means "scan everything"
+    since: str | None = None  # git ref of `okepy check --since`
     _files: list[Path] | None = field(default=None, repr=False)
     _text_cache: dict[Path, str | None] = field(default_factory=dict, repr=False)
     _tracked: frozenset[str] | None = field(default=None, repr=False)

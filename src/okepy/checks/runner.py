@@ -64,6 +64,8 @@ def sort_findings(findings: list[Finding]) -> list[Finding]:
 
 def in_changes(finding: Finding, changed: dict[str, set[int] | None]) -> bool:
     """True if the finding sits in a changed file (and on a changed line, when it has one)."""
+    if finding.from_diff:
+        return True
     if finding.file is None or finding.file not in changed:
         return False
     lines = changed[finding.file]
@@ -90,6 +92,7 @@ def run_checks(
         dependencies=profile.dependencies,
         offline=offline,
         changed_files=set(changed) if changed is not None else None,
+        since=since,
     )
 
     selected = checks if checks is not None else all_checks()
