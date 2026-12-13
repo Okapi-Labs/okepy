@@ -8,7 +8,7 @@ from pathlib import Path
 
 from okepy.checks.base import Check, CheckContext, register
 from okepy.checks.models import Finding, Severity
-from okepy.checks.packs.secrets import entropy, looks_like_placeholder
+from okepy.checks.packs.secrets import DEFAULT_PASSWORDS, entropy, looks_like_placeholder
 
 ENV_FILE = re.compile(r"^\.env(\.[A-Za-z0-9_-]+)?$")
 ENV_EXAMPLE = re.compile(r"(?i)\.(example|sample|template|dist|defaults?)$")
@@ -34,6 +34,28 @@ TRANSCRIPT = re.compile(
 SECRETY_KEY = re.compile(r"(?i)(key|token|secret|password|pat|auth|credential)")
 
 
+def real_env_secrets(text: str) -> list[str]:
+    """Names of secret-looking variables in a .env file that hold real-looking values."""
+    names: list[str] = []
+    for line in text.splitlines():
+        line = line.strip().removeprefix("export ").strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = (part.strip() for part in line.split("=", 1))
+        value = value.split(" #", 1)[0].strip().strip("'\"")
+        if not SECRETY_KEY.search(key) or len(value) < 8:
+            continue
+        if (
+            looks_like_placeholder(value)
+            or value.lower() in DEFAULT_PASSWORDS
+            or value.startswith("$")
+        ):
+            continue
+        if entropy(value) >= 2.5:
+            names.append(key)
+    return names
+
+
 def _env_findings(ctx: CheckContext) -> list[Finding]:
     findings: list[Finding] = []
     tracked = ctx.tracked()
@@ -44,10 +66,24 @@ def _env_findings(ctx: CheckContext) -> list[Finding]:
     for path in env_files:
         rel_path = ctx.rel(path)
         if tracked is not None and rel_path in tracked:
+            real = real_env_secrets(ctx.text(path) or "")
+            if not real:
+                findings.append(
+                    Finding(
+                        rule="secrets/env-file-committed",
+                        title=f"`{rel_path}` is committed to git (placeholder values only)",
+                        severity=Severity.LOW,
+                        why="It's safe today, but the next real key someone puts in it will be committed too.",
+                        fix=f"Rename it to `{rel_path}.example`, untrack `{rel_path}` and add `.env*` (with `!.env.example`) to .gitignore.",
+                        file=rel_path,
+                    )
+                )
+                continue
+            shown = ", ".join(real[:4]) + (" …" if len(real) > 4 else "")
             findings.append(
                 Finding(
                     rule="secrets/env-file-committed",
-                    title=f"`{rel_path}` is committed to git",
+                    title=f"`{rel_path}` is committed to git with real-looking secrets ({shown})",
                     severity=Severity.CRITICAL,
                     why="Every value in it is now in the repo history, readable by anyone who can clone it.",
                     fix=(

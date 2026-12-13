@@ -26,10 +26,24 @@ def rules(path: Path) -> set[str]:
 
 def test_committed_env_file(tmp_path: Path):
     _repo(tmp_path)
-    (tmp_path / ".env").write_text("SECRET=1\n")
-    (tmp_path / ".env.example").write_text("SECRET=\n")
+    (tmp_path / ".env").write_text("STRIPE_SECRET_KEY=sk_9f8Kq2LmZx71pQ\nDEBUG=1\n")
+    (tmp_path / ".env.example").write_text("STRIPE_SECRET_KEY=\n")
     _commit_all(tmp_path)
-    assert rules(tmp_path) == {"secrets/env-file-committed"}
+    found = AgentFilesCheck().run(CheckContext(root=tmp_path))
+    assert [(f.rule, f.severity.value) for f in found] == [
+        ("secrets/env-file-committed", "critical")
+    ]
+    assert "STRIPE_SECRET_KEY" in found[0].title
+
+
+def test_committed_env_with_placeholders_is_low(tmp_path: Path):
+    _repo(tmp_path)
+    (tmp_path / ".env").write_text(
+        "SECRET_KEY=changethis\nPOSTGRES_PASSWORD=postgres\nAPI_URL=http://x\n"
+    )
+    _commit_all(tmp_path)
+    found = AgentFilesCheck().run(CheckContext(root=tmp_path))
+    assert [(f.rule, f.severity.value) for f in found] == [("secrets/env-file-committed", "low")]
 
 
 def test_env_not_ignored_outside_git(tmp_path: Path):
