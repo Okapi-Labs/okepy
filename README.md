@@ -8,13 +8,75 @@
 
 # okepy
 
-Scaffolds production-ready Python backend projects with an interactive wizard. Think `create-vite` for Python — no more copy-pasting boilerplate.
+**Catch the mistakes your AI coding agent made in your Python backend, before you ship.**
 
 ```bash
-uvx okepy create
+uvx okepy check
 ```
 
-## 1. Install
+Agents write Django, FastAPI and Flask code fast. They also hardcode API keys, commit `.env` files,
+install packages that don't exist, turn on `DEBUG` and open CORS to every website. okepy finds these
+in seconds, explains each one in plain language, and gives you a fix list you can hand straight back
+to your agent.
+
+```text
+ CRITICAL  `fastapi-jwt-easy-auth` does not exist on PyPI  requirements.txt:4
+   why  AI agents often invent package names. Attackers register those names with
+        malware (slopsquatting), and pip runs a package's code during install.
+   fix  Do not install `fastapi-jwt-easy-auth`. Find the real package that provides
+        this feature and use it instead.
+
+ HIGH  CORSMiddleware allows every origin with credentials  app/main.py:6
+   why  Any website can call your API from a visitor's browser and act as that
+        logged-in user.
+   fix  Pass the exact frontend URLs (e.g. from an ALLOWED_ORIGINS env var) instead of "*".
+
+╭───────────────────────────────────────────╮
+│ ✗ Don't ship yet  score 0/100             │
+│ Fix the critical and high findings first. │
+│ 4 critical · 3 high · 1 medium · 1 low    │
+╰───────────────────────────────────────────╯
+```
+
+No account, no config, nothing leaves your machine except package-name lookups on PyPI
+(`--offline` turns those off).
+
+## Check your project
+
+```bash
+okepy check                      # scan the current folder
+okepy check --since main         # only problems in lines changed since main (great for PRs and agent sessions)
+okepy check --fix-prompt         # print a ready-made prompt for your agent
+okepy check --fix-prompt | claude -p   # or pipe it straight in
+okepy check --json               # machine-readable report
+okepy check --fail-on medium     # exit code 1 at this severity or worse (default: high)
+okepy check --only secrets       # run a single pack
+```
+
+What it checks:
+
+| Pack | Finds |
+|---|---|
+| **secrets** | OpenAI, Anthropic, AWS, GitHub, Stripe, Slack, Supabase keys, private keys, database URLs with passwords, hardcoded `SECRET_KEY`s |
+| **agent-files** | committed `.env` files, committed `.claude/settings.local.json`, literal tokens in `.mcp.json` and other agent configs, committed agent chat logs |
+| **dependencies** | packages that don't exist on PyPI (hallucinated), packages less than 30 days old, typosquats like `reqeusts`, unpinned deps with no lockfile |
+| **production-config** | Django `DEBUG`/`SECRET_KEY`/`ALLOWED_HOSTS`, DRF default `AllowAny`, insecure cookies, open CORS in Django/FastAPI/Flask, Flask debug mode and secret keys |
+
+Every rule, and how to silence one with `# okepy: ignore[rule]` or `[tool.okepy]`, is listed in
+[docs/CHECKS.md](docs/CHECKS.md).
+
+### In CI
+
+```yaml
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0   # --since needs history to find the merge base
+- run: pipx run okepy check --since origin/${{ github.base_ref }}
+```
+
+Agent hooks, an MCP server and a GitHub Action with PR comments are next. See [docs/PIVOT.md](docs/PIVOT.md).
+
+## Install
 
 ```bash
 pip install okepy
@@ -54,7 +116,9 @@ git push                               # autorelease tags vX.Y.Z from your commi
 
 The `PYPI_API_TOKEN` repository secret must be set for the PyPI publish step.
 
-## 2. Create a project
+## Scaffold a new project
+
+okepy also generates secure-by-default Django, FastAPI and Flask projects.
 
 Run the wizard:
 ```bash
@@ -77,7 +141,7 @@ Available flags:
 - `--defaults` — skip all prompts with sensible defaults
 - `--force` — overwrite existing directory
 
-## 3. Run it
+### Run it
 
 macOS / Linux:
 
@@ -103,7 +167,7 @@ Your API is live at `http://localhost:8000`.
 
 ---
 
-## Features
+## Scaffold features
 
 | Category | Features |
 |----------|----------|
