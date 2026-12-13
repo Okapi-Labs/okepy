@@ -81,7 +81,7 @@ okepy routes --json
  DELETE   /api/v1/users/{user_id}     role     Depends(get_current_active_superuser)   delete_user
  POST     /api/v1/users/signup        public                                           register_user
  GET      /api/v1/utils/health-check/ public                                           health_check
-23 routes · 19 need login · 4 public
+23 routes · 17 need login · 6 public   (excerpt from the official FastAPI full-stack template)
 ```
 
 okepy reads the code instead of running it. It follows routers and prefixes across files, and understands:
