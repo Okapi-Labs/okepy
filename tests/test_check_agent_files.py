@@ -7,7 +7,6 @@ import subprocess
 from pathlib import Path
 
 from okepy.checks import CheckContext
-from okepy.checks import git as okgit
 from okepy.checks.packs.agent_files import AgentFilesCheck
 
 TOKEN = "ghp_" + "Zx9Qw8Er7Ty6Ui5Op4As3Df2Gh1Jk0Lz9Xc8"
@@ -15,12 +14,10 @@ TOKEN = "ghp_" + "Zx9Qw8Er7Ty6Ui5Op4As3Df2Gh1Jk0Lz9Xc8"
 
 def _repo(path: Path) -> None:
     subprocess.run(["git", "init", "-q", str(path)], check=True)
-    okgit.tracked_files.cache_clear()
 
 
 def _commit_all(path: Path) -> None:
     subprocess.run(["git", "-C", str(path), "add", "-A", "-f"], check=True)
-    okgit.tracked_files.cache_clear()
 
 
 def rules(path: Path) -> set[str]:

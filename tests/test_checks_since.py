@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from okepy.checks import git as okgit
 from okepy.checks.git import GitError, changed_lines, parse_diff
 from okepy.checks.runner import run_checks
 from okepy.cli.app import app
@@ -26,7 +25,6 @@ def repo(tmp_path: Path) -> Path:
     (tmp_path / "settings.py").write_text("INSTALLED_APPS = []\nDEBUG = True\n")
     sh(tmp_path, "add", "-A")
     sh(tmp_path, "commit", "-qm", "base")
-    okgit.tracked_files.cache_clear()
     return tmp_path
 
 

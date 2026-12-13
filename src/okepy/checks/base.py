@@ -6,6 +6,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from okepy.checks import git
 from okepy.checks.files import iter_files, read_text, rel
 from okepy.checks.models import Finding
 
@@ -21,6 +22,15 @@ class CheckContext:
     changed_files: set[str] | None = None  # None means "scan everything"
     _files: list[Path] | None = field(default=None, repr=False)
     _text_cache: dict[Path, str | None] = field(default_factory=dict, repr=False)
+    _tracked: frozenset[str] | None = field(default=None, repr=False)
+    _tracked_loaded: bool = field(default=False, repr=False)
+
+    def tracked(self) -> frozenset[str] | None:
+        """Files tracked by git (relative paths), or None when the project isn't a git repo."""
+        if not self._tracked_loaded:
+            self._tracked = git.tracked_files(self.root)
+            self._tracked_loaded = True
+        return self._tracked
 
     def files(self) -> list[Path]:
         """All project files (absolute paths), cached."""

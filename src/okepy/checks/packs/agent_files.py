@@ -6,7 +6,6 @@ import json
 import re
 from pathlib import Path
 
-from okepy.checks import git
 from okepy.checks.base import Check, CheckContext, register
 from okepy.checks.models import Finding, Severity
 from okepy.checks.packs.secrets import entropy, looks_like_placeholder
@@ -37,7 +36,7 @@ SECRETY_KEY = re.compile(r"(?i)(key|token|secret|password|pat|auth|credential)")
 
 def _env_findings(ctx: CheckContext) -> list[Finding]:
     findings: list[Finding] = []
-    tracked = git.tracked_files(ctx.root)
+    tracked = ctx.tracked()
     env_files = [
         p for p in ctx.files() if ENV_FILE.match(p.name) and not ENV_EXAMPLE.search(p.name)
     ]
@@ -105,7 +104,7 @@ def _mcp_secrets(data: object, trail: str = "") -> list[str]:
 
 def _agent_findings(ctx: CheckContext) -> list[Finding]:
     findings: list[Finding] = []
-    tracked = git.tracked_files(ctx.root)
+    tracked = ctx.tracked()
 
     for path in ctx.files():
         rel_path = ctx.rel(path)

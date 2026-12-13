@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 import subprocess
-from functools import lru_cache
 from pathlib import Path
 
 
@@ -26,7 +25,6 @@ def is_repo(root: Path) -> bool:
     return bool(res and res.returncode == 0 and res.stdout.strip() == "true")
 
 
-@lru_cache(maxsize=8)
 def tracked_files(root: Path) -> frozenset[str] | None:
     """Paths tracked by git (relative, forward slashes), or None if not a repo."""
     if not is_repo(root):
