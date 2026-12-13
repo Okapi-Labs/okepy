@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from okepy.checks.base import Check, CheckContext, all_checks
 from okepy.checks.git import changed_lines
+from okepy.checks.ignores import apply_ignores
 from okepy.checks.models import Finding, Severity
 
 Verdict = Literal["ship", "review", "block"]
@@ -103,6 +104,7 @@ def run_checks(
         except Exception as exc:  # a broken check must never hide the others
             errors[check.name] = f"{type(exc).__name__}: {exc}"
 
+    findings = apply_ignores(findings, root)
     if changed is not None:
         findings = [f for f in findings if in_changes(f, changed)]
     findings = sort_findings(dedupe(findings))
