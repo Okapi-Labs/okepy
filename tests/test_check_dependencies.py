@@ -30,7 +30,9 @@ def run(tmp_path: Path, client: FakeClient, offline: bool = False) -> list[str]:
 
 
 def test_flags_hallucinated_and_new_packages(tmp_path: Path):
-    (tmp_path / "requirements.txt").write_text("fastapi==0.110.0\nfastapi-auth-magic==1.0\nshiny-new==0.1\n")
+    (tmp_path / "requirements.txt").write_text(
+        "fastapi==0.110.0\nfastapi-auth-magic==1.0\nshiny-new==0.1\n"
+    )
     client = FakeClient(
         {
             "fastapi": PackageInfo("fastapi", True, OLD, 100),
@@ -68,7 +70,11 @@ def test_allow_list(tmp_path: Path):
 def test_from_json_and_cache(tmp_path: Path):
     data = {
         "info": {"project_urls": {"Source": "https://github.com/x/y"}, "home_page": ""},
-        "releases": {"1.0": [{"upload_time_iso_8601": OLD}], "2.0": [], "1.1": [{"upload_time_iso_8601": NEW}]},
+        "releases": {
+            "1.0": [{"upload_time_iso_8601": OLD}],
+            "2.0": [],
+            "1.1": [{"upload_time_iso_8601": NEW}],
+        },
     }
     info = _from_json("y", data)
     assert info.first_release == OLD and info.release_count == 2 and info.has_source_url

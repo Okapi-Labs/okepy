@@ -8,8 +8,14 @@ from importlib import resources
 
 @lru_cache(maxsize=1)
 def popular_packages() -> frozenset[str]:
-    text = resources.files("okepy.checks").joinpath("data/popular_packages.txt").read_text(encoding="utf-8")
-    return frozenset(ln.strip() for ln in text.splitlines() if ln.strip() and not ln.startswith("#"))
+    text = (
+        resources.files("okepy.checks")
+        .joinpath("data/popular_packages.txt")
+        .read_text(encoding="utf-8")
+    )
+    return frozenset(
+        ln.strip() for ln in text.splitlines() if ln.strip() and not ln.startswith("#")
+    )
 
 
 def edit_distance(a: str, b: str, limit: int = 2) -> int:

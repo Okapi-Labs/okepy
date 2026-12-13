@@ -94,10 +94,22 @@ def _pyproject(path: Path, rel_path: str) -> list[Dependency]:
                 continue
             if isinstance(value, dict) and ("path" in value or "git" in value or "url" in value):
                 continue
-            spec = value if isinstance(value, str) else str(value.get("version", "")) if isinstance(value, dict) else ""
+            spec = (
+                value
+                if isinstance(value, str)
+                else str(value.get("version", ""))
+                if isinstance(value, dict)
+                else ""
+            )
             pinned = spec and spec[0].isdigit()
             out.append(
-                Dependency(normalize(name), name, f"=={spec}" if pinned else spec, rel_path, _line_of(lines, name))
+                Dependency(
+                    normalize(name),
+                    name,
+                    f"=={spec}" if pinned else spec,
+                    rel_path,
+                    _line_of(lines, name),
+                )
             )
     return out
 
@@ -117,5 +129,12 @@ def find_dependencies(root: Path) -> list[Dependency]:
 def has_lockfile(root: Path) -> bool:
     return any(
         (root / name).is_file()
-        for name in ("uv.lock", "poetry.lock", "pdm.lock", "Pipfile.lock", "requirements.lock", "pylock.toml")
+        for name in (
+            "uv.lock",
+            "poetry.lock",
+            "pdm.lock",
+            "Pipfile.lock",
+            "requirements.lock",
+            "pylock.toml",
+        )
     )

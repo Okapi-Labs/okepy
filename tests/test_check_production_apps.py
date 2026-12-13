@@ -12,7 +12,9 @@ def findings(root: Path, rel: str, text: str) -> list[tuple[str, str]]:
     p = root / rel
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(text)
-    return sorted((f.rule, f.severity.value) for f in ProductionConfigCheck().run(CheckContext(root=root)))
+    return sorted(
+        (f.rule, f.severity.value) for f in ProductionConfigCheck().run(CheckContext(root=root))
+    )
 
 
 def test_fastapi_cors_wildcard_with_credentials(tmp_path: Path):
@@ -50,10 +52,7 @@ def test_flask_problems(tmp_path: Path):
 
 
 def test_flask_env_secret_and_scoped_cors_is_fine(tmp_path: Path):
-    code = (
-        'app.secret_key = os.environ["SECRET_KEY"]\n'
-        'CORS(app, origins=["https://x.com"])\n'
-    )
+    code = 'app.secret_key = os.environ["SECRET_KEY"]\nCORS(app, origins=["https://x.com"])\n'
     assert findings(tmp_path, "app.py", code) == []
 
 

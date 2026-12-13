@@ -47,7 +47,12 @@ def is_env_lookup(node: ast.AST | None) -> bool:
         return "environ" in dotted(node.value)
     if isinstance(node, ast.Call):
         name = dotted(node.func)
-        return "environ" in name or "getenv" in name or name.split(".")[-1] in ENV_FUNCS or name.startswith("env.")
+        return (
+            "environ" in name
+            or "getenv" in name
+            or name.split(".")[-1] in ENV_FUNCS
+            or name.startswith("env.")
+        )
     return False
 
 

@@ -20,7 +20,9 @@ from okepy.checks.pyast import (
     parse,
 )
 
-DEV_SETTINGS = re.compile(r"(?i)(^|[/_.])(local|dev|develop|development|test|tests|testing|ci)(\.py$|[/_.])")
+DEV_SETTINGS = re.compile(
+    r"(?i)(^|[/_.])(local|dev|develop|development|test|tests|testing|ci)(\.py$|[/_.])"
+)
 PROD_SETTINGS = re.compile(r"(?i)(prod|production|live)")
 TEST_FILE = re.compile(r"(?i)(^|/)(tests?|testing)/|(^|/)(test_[^/]*|[^/]*_test|conftest)\.py$")
 
@@ -31,7 +33,9 @@ def _is_django_settings(rel_path: str, text: str) -> bool:
     return in_settings and ("INSTALLED_APPS" in text or "ALLOWED_HOSTS" in text or "DEBUG" in text)
 
 
-def _f(rule: str, title: str, sev: Severity, why: str, fix: str, file: str, line: int | None) -> Finding:
+def _f(
+    rule: str, title: str, sev: Severity, why: str, fix: str, file: str, line: int | None
+) -> Finding:
     return Finding(rule=rule, title=title, severity=sev, why=why, fix=fix, file=file, line=line)
 
 
@@ -49,7 +53,8 @@ def django_settings_findings(rel_path: str, text: str) -> list[Finding]:
             out.append(
                 _f(
                     "config/django-debug-on",
-                    "DEBUG is on" + ("" if literal(node) is True else " by default when the env var is missing"),
+                    "DEBUG is on"
+                    + ("" if literal(node) is True else " by default when the env var is missing"),
                     Severity.HIGH,
                     "Debug pages show your settings, environment and source code to anyone who triggers an error.",
                     'Use `DEBUG = os.environ.get("DJANGO_DEBUG", "") == "1"` so production defaults to off.',
@@ -63,11 +68,15 @@ def django_settings_findings(rel_path: str, text: str) -> list[Finding]:
         value = literal(node)
         fallback = env_default(node)
         bad = value if isinstance(value, str) else fallback if isinstance(fallback, str) else None
-        if bad is not None and (bad.startswith("django-insecure") or len(bad) < 32 or not is_env_lookup(node)):
+        if bad is not None and (
+            bad.startswith("django-insecure") or len(bad) < 32 or not is_env_lookup(node)
+        ):
             out.append(
                 _f(
                     "config/django-secret-key",
-                    "SECRET_KEY is hardcoded" if value is not UNKNOWN else "SECRET_KEY falls back to a hardcoded value",
+                    "SECRET_KEY is hardcoded"
+                    if value is not UNKNOWN
+                    else "SECRET_KEY falls back to a hardcoded value",
                     Severity.HIGH,
                     "Anyone who knows the key can forge sessions, password-reset links and signed cookies.",
                     'Use `SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]` with no fallback, so a missing key fails loudly.',
@@ -165,7 +174,7 @@ def _cors_finding(rel_path: str, line: int, creds: bool, what: str) -> Finding:
         Severity.HIGH if creds else Severity.MEDIUM,
         "Any website can call your API from a visitor's browser"
         + (" and act as that logged-in user." if creds else "."),
-        "Pass the exact frontend URLs (e.g. from an ALLOWED_ORIGINS env var) instead of \"*\".",
+        'Pass the exact frontend URLs (e.g. from an ALLOWED_ORIGINS env var) instead of "*".',
         rel_path,
         line,
     )
@@ -199,9 +208,9 @@ def app_code_findings(rel_path: str, tree: ast.Module) -> list[Finding]:
                 out.append(_cors_finding(rel_path, call.lineno, creds, "Flask-CORS"))
 
         # Flask app.run(debug=True) / FastAPI(debug=True)
-        elif (last == "run" and literal(kwarg(call, "debug")) is True and func != "uvicorn.run") or (
-            last == "FastAPI" and literal(kwarg(call, "debug")) is True
-        ):
+        elif (
+            last == "run" and literal(kwarg(call, "debug")) is True and func != "uvicorn.run"
+        ) or (last == "FastAPI" and literal(kwarg(call, "debug")) is True):
             out.append(
                 _f(
                     "config/app-debug-on",
@@ -231,16 +240,20 @@ def app_code_findings(rel_path: str, tree: ast.Module) -> list[Finding]:
                     "Flask debug mode is turned on in code",
                     Severity.HIGH,
                     "The Werkzeug debugger lets anyone who sees an error page run code on your server.",
-                    'Remove it and use `FLASK_DEBUG=1` only on your machine.',
+                    "Remove it and use `FLASK_DEBUG=1` only on your machine.",
                     rel_path,
                     stmt.lineno,
                 )
             )
-        elif key.lower() == "secret_key" and (isinstance(value, str) or isinstance(env_default(stmt.value), str)):
+        elif key.lower() == "secret_key" and (
+            isinstance(value, str) or isinstance(env_default(stmt.value), str)
+        ):
             out.append(
                 _f(
                     "config/flask-secret-key",
-                    "Flask SECRET_KEY is hardcoded" if isinstance(value, str) else "Flask SECRET_KEY falls back to a hardcoded value",
+                    "Flask SECRET_KEY is hardcoded"
+                    if isinstance(value, str)
+                    else "Flask SECRET_KEY falls back to a hardcoded value",
                     Severity.HIGH,
                     "Anyone who knows the key can forge session cookies and log in as any user.",
                     'Use `app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]` with no fallback.',
@@ -254,7 +267,9 @@ def app_code_findings(rel_path: str, tree: ast.Module) -> list[Finding]:
 @register
 class ProductionConfigCheck(Check):
     name = "production-config"
-    description = "Debug mode, weak secret keys, open CORS and other settings that aren't safe in production."
+    description = (
+        "Debug mode, weak secret keys, open CORS and other settings that aren't safe in production."
+    )
 
     def run(self, ctx: CheckContext) -> list[Finding]:
         findings: list[Finding] = []

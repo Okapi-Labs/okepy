@@ -7,9 +7,29 @@ from collections.abc import Iterator
 from pathlib import Path
 
 SKIP_DIRS = {
-    ".git", ".hg", ".svn", ".venv", "venv", "env", ".env.d", "node_modules", "__pycache__",
-    ".mypy_cache", ".pytest_cache", ".ruff_cache", ".tox", ".nox", "dist", "build",
-    "site-packages", ".idea", ".vscode", "staticfiles", ".next", "coverage", "htmlcov",
+    ".git",
+    ".hg",
+    ".svn",
+    ".venv",
+    "venv",
+    "env",
+    ".env.d",
+    "node_modules",
+    "__pycache__",
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".tox",
+    ".nox",
+    "dist",
+    "build",
+    "site-packages",
+    ".idea",
+    ".vscode",
+    "staticfiles",
+    ".next",
+    "coverage",
+    "htmlcov",
 }
 MAX_FILE_BYTES = 1_000_000
 

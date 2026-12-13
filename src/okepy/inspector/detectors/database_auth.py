@@ -29,9 +29,7 @@ AUTH_MAP = {
 }
 
 
-def detect_database_and_auth(
-    project_path: Path, dependencies: list[str]
-) -> tuple[str, str]:
+def detect_database_and_auth(project_path: Path, dependencies: list[str]) -> tuple[str, str]:
     """Detect primary database and authentication method."""
     deps_set = {d.lower() for d in dependencies}
 
@@ -56,7 +54,10 @@ def detect_database_and_auth(
     if found_auths:
         detected_auth = " / ".join(dict.fromkeys(found_auths))
     elif "django" in deps_set or (project_path / "manage.py").is_file():
-        if _has_file_content(project_path, "rest_framework_simplejwt") or "djangorestframework-simplejwt" in deps_set:
+        if (
+            _has_file_content(project_path, "rest_framework_simplejwt")
+            or "djangorestframework-simplejwt" in deps_set
+        ):
             detected_auth = "JWT"
         else:
             detected_auth = "Session (Django)"

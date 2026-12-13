@@ -7,7 +7,7 @@ from pathlib import Path
 from okepy.checks import CheckContext
 from okepy.checks.packs.production import ProductionConfigCheck
 
-AGENT_STYLE = '''
+AGENT_STYLE = """
 from pathlib import Path
 SECRET_KEY = "django-insecure-abc123"
 DEBUG = True
@@ -16,9 +16,9 @@ INSTALLED_APPS = ["rest_framework", "corsheaders"]
 CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOW_CREDENTIALS = True
 REST_FRAMEWORK = {"DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"]}
-'''
+"""
 
-GOOD = '''
+GOOD = """
 import os
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 DEBUG = os.environ.get("DJANGO_DEBUG", "") == "1"
@@ -26,7 +26,7 @@ ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "").split(",")
 INSTALLED_APPS = ["rest_framework"]
 CORS_ALLOWED_ORIGINS = ["https://app.example.com"]
 REST_FRAMEWORK = {"DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"]}
-'''
+"""
 
 
 def rules(root: Path) -> dict[str, str]:
@@ -66,7 +66,11 @@ def test_env_fallbacks_are_caught(tmp_path: Path):
 
 def test_local_settings_are_skipped_and_prod_needs_secure_cookies(tmp_path: Path):
     _write(tmp_path, "config/settings/local.py", "DEBUG = True\nINSTALLED_APPS=[]\n")
-    _write(tmp_path, "config/settings/production.py", "import os\nDEBUG = False\nALLOWED_HOSTS=['api.x.com']\n")
+    _write(
+        tmp_path,
+        "config/settings/production.py",
+        "import os\nDEBUG = False\nALLOWED_HOSTS=['api.x.com']\n",
+    )
     assert rules(tmp_path) == {"config/django-insecure-cookies": "medium"}
 
 

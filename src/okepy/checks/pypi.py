@@ -36,7 +36,11 @@ class PackageInfo:
 
 
 def cache_dir() -> Path:
-    base = os.environ.get("OKEPY_CACHE_DIR") or os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
+    base = (
+        os.environ.get("OKEPY_CACHE_DIR")
+        or os.environ.get("XDG_CACHE_HOME")
+        or str(Path.home() / ".cache")
+    )
     return Path(base) / "okepy" / "pypi"
 
 
@@ -46,7 +50,10 @@ def _from_json(name: str, data: dict) -> PackageInfo:
         uploads += [f["upload_time_iso_8601"] for f in files if f.get("upload_time_iso_8601")]
     urls = data.get("info", {}).get("project_urls") or {}
     home = data.get("info", {}).get("home_page") or ""
-    has_source = any("github.com" in u or "gitlab.com" in u or "codeberg.org" in u for u in [*urls.values(), home])
+    has_source = any(
+        "github.com" in u or "gitlab.com" in u or "codeberg.org" in u
+        for u in [*urls.values(), home]
+    )
     return PackageInfo(
         name=name,
         exists=True,
@@ -77,7 +84,9 @@ class PyPIClient:
     def _store(self, info: PackageInfo) -> None:
         try:
             self.cache.mkdir(parents=True, exist_ok=True)
-            (self.cache / f"{info.name}.json").write_text(json.dumps({**asdict(info), "_fetched": time.time()}))
+            (self.cache / f"{info.name}.json").write_text(
+                json.dumps({**asdict(info), "_fetched": time.time()})
+            )
         except OSError:
             pass
 

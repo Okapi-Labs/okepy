@@ -18,7 +18,9 @@ def test_severity_order_and_penalty():
 def test_finding_location():
     f = Finding(rule="x/y", title="t", severity=Severity.LOW, why="w", fix="f", file="a.py", line=3)
     assert f.location == "a.py:3"
-    assert Finding(rule="x", title="t", severity=Severity.LOW, why="w", fix="f").location == "project"
+    assert (
+        Finding(rule="x", title="t", severity=Severity.LOW, why="w", fix="f").location == "project"
+    )
 
 
 def test_context_skips_venv_and_git(tmp_path: Path):

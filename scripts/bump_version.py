@@ -6,6 +6,7 @@ Usage:
 
 Defaults to `patch` (0.2.0 -> 0.2.1). Prints the new version to stdout.
 """
+
 from __future__ import annotations
 
 import re

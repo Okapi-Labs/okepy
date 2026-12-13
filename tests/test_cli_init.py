@@ -15,7 +15,9 @@ runner = CliRunner()
 def test_cli_init_plain_output(tmp_path: Path):
     project_dir = tmp_path / "my-api"
     project_dir.mkdir()
-    (project_dir / "pyproject.toml").write_text('[project]\nname = "my-api"\ndependencies = ["fastapi"]\n', encoding="utf-8")
+    (project_dir / "pyproject.toml").write_text(
+        '[project]\nname = "my-api"\ndependencies = ["fastapi"]\n', encoding="utf-8"
+    )
 
     result = runner.invoke(app, ["init", "--path", str(project_dir)])
     assert result.exit_code == 0

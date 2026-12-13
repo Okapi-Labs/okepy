@@ -116,15 +116,11 @@ class DjangoFramework(Framework):
             project_dir / "apps" / "web" / "__init__.py",
             ctx,
         )
-        self._render(
-            "django/apps/web/apps.py.jinja", project_dir / "apps" / "web" / "apps.py", ctx
-        )
+        self._render("django/apps/web/apps.py.jinja", project_dir / "apps" / "web" / "apps.py", ctx)
         self._render(
             "django/apps/web/views.py.jinja", project_dir / "apps" / "web" / "views.py", ctx
         )
-        self._render(
-            "django/apps/web/urls.py.jinja", project_dir / "apps" / "web" / "urls.py", ctx
-        )
+        self._render("django/apps/web/urls.py.jinja", project_dir / "apps" / "web" / "urls.py", ctx)
         write_text(
             project_dir / "apps" / "web" / "templates" / "web" / "home.html",
             render_template("django/apps/web/templates/web/home.html", ctx),
@@ -136,13 +132,29 @@ class DjangoFramework(Framework):
             overwrite=True,
         )
         copy_file(
-            Path(__file__).resolve().parent.parent.parent / "templates" / "django" / "apps" / "web" / "static" / "web" / "img" / "okepy-logo.png",
+            Path(__file__).resolve().parent.parent.parent
+            / "templates"
+            / "django"
+            / "apps"
+            / "web"
+            / "static"
+            / "web"
+            / "img"
+            / "okepy-logo.png",
             project_dir / "apps" / "web" / "static" / "web" / "img" / "okepy-logo.png",
             overwrite=True,
         )
         fw_logo = f"{cfg.framework.value}-logo.png"
         copy_file(
-            Path(__file__).resolve().parent.parent.parent / "templates" / "django" / "apps" / "web" / "static" / "web" / "img" / fw_logo,
+            Path(__file__).resolve().parent.parent.parent
+            / "templates"
+            / "django"
+            / "apps"
+            / "web"
+            / "static"
+            / "web"
+            / "img"
+            / fw_logo,
             project_dir / "apps" / "web" / "static" / "web" / "img" / fw_logo,
             overwrite=True,
         )
@@ -349,16 +361,26 @@ CELERY_TIMEZONE = "UTC"
                     backend_entries.append('    "social_core.backends.google.GoogleOAuth2",')
                 if "github" in providers:
                     backend_entries.append('    "social_core.backends.github.GithubOAuth2",')
-                backends_block = "\nAUTHENTICATION_BACKENDS = [\n" + "\n".join(backend_entries) + "\n]\n"
+                backends_block = (
+                    "\nAUTHENTICATION_BACKENDS = [\n" + "\n".join(backend_entries) + "\n]\n"
+                )
                 content += backends_block
 
             social_cfg_lines = ["", "# Social auth"]
             if "google" in providers:
-                social_cfg_lines.append('SOCIAL_AUTH_GOOGLE_OAUTH2_KEY = config("GOOGLE_CLIENT_ID", default="")')
-                social_cfg_lines.append('SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET = config("GOOGLE_CLIENT_SECRET", default="")')
+                social_cfg_lines.append(
+                    'SOCIAL_AUTH_GOOGLE_OAUTH2_KEY = config("GOOGLE_CLIENT_ID", default="")'
+                )
+                social_cfg_lines.append(
+                    'SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET = config("GOOGLE_CLIENT_SECRET", default="")'
+                )
             if "github" in providers:
-                social_cfg_lines.append('SOCIAL_AUTH_GITHUB_KEY = config("GITHUB_CLIENT_ID", default="")')
-                social_cfg_lines.append('SOCIAL_AUTH_GITHUB_SECRET = config("GITHUB_CLIENT_SECRET", default="")')
+                social_cfg_lines.append(
+                    'SOCIAL_AUTH_GITHUB_KEY = config("GITHUB_CLIENT_ID", default="")'
+                )
+                social_cfg_lines.append(
+                    'SOCIAL_AUTH_GITHUB_SECRET = config("GITHUB_CLIENT_SECRET", default="")'
+                )
             social_cfg_lines.append('SOCIAL_AUTH_LOGIN_REDIRECT_URL = "/"')
             social_cfg_lines.append('SOCIAL_AUTH_USER_MODEL = "users.User"')
             social_cfg = "\n".join(social_cfg_lines)

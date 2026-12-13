@@ -38,10 +38,7 @@ def detect_python_version(project_path: Path) -> str:
                 return clean
 
         poetry_py = (
-            pyproject.get("tool", {})
-            .get("poetry", {})
-            .get("dependencies", {})
-            .get("python")
+            pyproject.get("tool", {}).get("poetry", {}).get("dependencies", {}).get("python")
         )
         if poetry_py:
             clean = re.sub(r"[^\d.]", "", str(poetry_py)).strip(".")
@@ -78,9 +75,7 @@ def detect_package_manager(project_path: Path) -> str:
         if "hatch" in tool:
             return "hatch"
 
-    if (project_path / "requirements.txt").is_file() or any(
-        project_path.glob("requirements*.txt")
-    ):
+    if (project_path / "requirements.txt").is_file() or any(project_path.glob("requirements*.txt")):
         return "pip"
 
     return "pip"

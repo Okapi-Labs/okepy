@@ -69,8 +69,12 @@ def run_wizard(
             "Framework?",
             choices=[
                 questionary.Choice(title="Django", value="django"),
-                questionary.Choice(title="FastAPI (Coming soon)", value="fastapi", disabled="Coming soon"),
-                questionary.Choice(title="Flask (Coming soon)", value="flask", disabled="Coming soon"),
+                questionary.Choice(
+                    title="FastAPI (Coming soon)", value="fastapi", disabled="Coming soon"
+                ),
+                questionary.Choice(
+                    title="Flask (Coming soon)", value="flask", disabled="Coming soon"
+                ),
             ],
             style=_PROMPT_STYLE,
         ).ask()

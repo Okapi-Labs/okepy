@@ -20,19 +20,54 @@ class TokenPattern:
 
 
 TOKEN_PATTERNS: list[TokenPattern] = [
-    TokenPattern("secrets/aws-access-key", "AWS access key", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
-    TokenPattern("secrets/github-token", "GitHub token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})\b")),
-    TokenPattern("secrets/anthropic-key", "Anthropic API key", re.compile(r"\bsk-ant-[A-Za-z0-9_\-]{30,}")),
-    TokenPattern("secrets/openai-key", "OpenAI API key", re.compile(r"\bsk-(?:proj-|svcacct-)?(?!ant-)[A-Za-z0-9_\-]{32,}")),
-    TokenPattern("secrets/stripe-live-key", "Stripe live secret key", re.compile(r"\b[rs]k_live_[A-Za-z0-9]{20,}")),
-    TokenPattern("secrets/slack-token", "Slack token", re.compile(r"\bxox[abposr]-[A-Za-z0-9-]{10,}")),
-    TokenPattern("secrets/google-api-key", "Google API key", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b"), Severity.HIGH),
-    TokenPattern("secrets/private-key", "Private key", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----")),
-    TokenPattern("secrets/supabase-service-key", "Supabase service-role JWT", re.compile(r"\beyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]*c2VydmljZV9yb2xl[A-Za-z0-9_\-]*\.[A-Za-z0-9_\-]+")),
+    TokenPattern(
+        "secrets/aws-access-key", "AWS access key", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")
+    ),
+    TokenPattern(
+        "secrets/github-token",
+        "GitHub token",
+        re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})\b"),
+    ),
+    TokenPattern(
+        "secrets/anthropic-key", "Anthropic API key", re.compile(r"\bsk-ant-[A-Za-z0-9_\-]{30,}")
+    ),
+    TokenPattern(
+        "secrets/openai-key",
+        "OpenAI API key",
+        re.compile(r"\bsk-(?:proj-|svcacct-)?(?!ant-)[A-Za-z0-9_\-]{32,}"),
+    ),
+    TokenPattern(
+        "secrets/stripe-live-key",
+        "Stripe live secret key",
+        re.compile(r"\b[rs]k_live_[A-Za-z0-9]{20,}"),
+    ),
+    TokenPattern(
+        "secrets/slack-token", "Slack token", re.compile(r"\bxox[abposr]-[A-Za-z0-9-]{10,}")
+    ),
+    TokenPattern(
+        "secrets/google-api-key",
+        "Google API key",
+        re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b"),
+        Severity.HIGH,
+    ),
+    TokenPattern(
+        "secrets/private-key",
+        "Private key",
+        re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----"),
+    ),
+    TokenPattern(
+        "secrets/supabase-service-key",
+        "Supabase service-role JWT",
+        re.compile(
+            r"\beyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]*c2VydmljZV9yb2xl[A-Za-z0-9_\-]*\.[A-Za-z0-9_\-]+"
+        ),
+    ),
 ]
 
 # postgres://user:password@host  (password must not look like a variable or placeholder)
-DB_URL = re.compile(r"\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqp)://[^\s:/@\"']+:([^\s@\"'$<{]+)@[^\s\"']+")
+DB_URL = re.compile(
+    r"\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqp)://[^\s:/@\"']+:([^\s@\"'$<{]+)@[^\s\"']+"
+)
 
 # SECRET_KEY = "...", api_key: "...", password='...'
 ASSIGNMENT = re.compile(
@@ -49,7 +84,9 @@ PLACEHOLDER = re.compile(
 
 SKIP_SUFFIXES = {".lock", ".svg", ".min.js", ".map", ".po", ".mo"}
 EXAMPLE_FILE = re.compile(r"(?i)(\.example|\.sample|\.template|\.dist|example\.|sample\.)")
-TEST_PATH = re.compile(r"(?i)(^|/)(tests?|fixtures?|testdata)(/|$)|(^|/)test_[^/]*$|_test\.py$|conftest\.py$")
+TEST_PATH = re.compile(
+    r"(?i)(^|/)(tests?|fixtures?|testdata)(/|$)|(^|/)test_[^/]*$|_test\.py$|conftest\.py$"
+)
 
 
 def mask(value: str) -> str:

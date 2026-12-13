@@ -38,7 +38,9 @@ SECRETY_KEY = re.compile(r"(?i)(key|token|secret|password|pat|auth|credential)")
 def _env_findings(ctx: CheckContext) -> list[Finding]:
     findings: list[Finding] = []
     tracked = git.tracked_files(ctx.root)
-    env_files = [p for p in ctx.files() if ENV_FILE.match(p.name) and not ENV_EXAMPLE.search(p.name)]
+    env_files = [
+        p for p in ctx.files() if ENV_FILE.match(p.name) and not ENV_EXAMPLE.search(p.name)
+    ]
 
     for path in env_files:
         rel_path = ctx.rel(path)
