@@ -8,6 +8,7 @@ from pathlib import Path
 import typer
 
 from okepy.checks.models import Severity
+from okepy.checks.render.prompt import fix_prompt
 from okepy.checks.render.terminal import render
 from okepy.checks.runner import run_checks
 from okepy.utils.console import console, error
@@ -39,6 +40,11 @@ def check_cmd(
     ),
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Also show low-severity findings."),
     json_output: bool = typer.Option(False, "--json", help="Print the report as JSON."),
+    prompt: bool = typer.Option(
+        False,
+        "--fix-prompt",
+        help="Print a prompt for your AI agent instead of the report, e.g. `okepy check --fix-prompt | claude`.",
+    ),
 ) -> None:
     """Check a Python backend for the mistakes AI coding agents make before you ship."""
     root = path.resolve()
@@ -49,6 +55,8 @@ def check_cmd(
     report = run_checks(root, offline=offline, only=only or None)
     if json_output:
         print(report.model_dump_json(indent=2))
+    elif prompt:
+        print(fix_prompt(report, include_low=verbose), end="")
     else:
         render(report, console, verbose=verbose)
 

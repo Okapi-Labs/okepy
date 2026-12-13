@@ -59,3 +59,18 @@ def test_json_output(tmp_path: Path):
         f["rule"] for f in data["findings"]
     }
     assert data["findings"][0]["severity"] in {"critical", "high"}
+
+
+def test_fix_prompt_output(tmp_path: Path):
+    (tmp_path / "settings.py").write_text(LEAKY)
+    result = runner.invoke(app, ["check", str(tmp_path), "--offline", "--fix-prompt"])
+    out = result.output
+    assert "## 1. [HIGH]" in out
+    assert "Never print, log, copy or move secret values" in out
+    assert "settings.py:" in out
+    assert "\x1b[" not in out  # plain text, safe to pipe
+
+
+def test_fix_prompt_when_clean(tmp_path: Path):
+    result = runner.invoke(app, ["check", str(tmp_path), "--offline", "--fix-prompt"])
+    assert "nothing to fix" in result.output
