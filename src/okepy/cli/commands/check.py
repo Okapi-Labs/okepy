@@ -38,6 +38,7 @@ def check_cmd(
         FailOn.high, "--fail-on", help="Exit with code 1 if a finding is at least this severe."
     ),
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Also show low-severity findings."),
+    json_output: bool = typer.Option(False, "--json", help="Print the report as JSON."),
 ) -> None:
     """Check a Python backend for the mistakes AI coding agents make before you ship."""
     root = path.resolve()
@@ -46,7 +47,10 @@ def check_cmd(
         raise typer.Exit(code=2)
 
     report = run_checks(root, offline=offline, only=only or None)
-    render(report, console, verbose=verbose)
+    if json_output:
+        print(report.model_dump_json(indent=2))
+    else:
+        render(report, console, verbose=verbose)
 
     if should_fail([f.severity for f in report.findings], fail_on):
         raise typer.Exit(code=1)

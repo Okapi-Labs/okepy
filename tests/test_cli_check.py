@@ -46,3 +46,16 @@ def test_fail_on_never(tmp_path: Path):
 def test_missing_folder(tmp_path: Path):
     result = runner.invoke(app, ["check", str(tmp_path / "nope")])
     assert result.exit_code == 2
+
+
+def test_json_output(tmp_path: Path):
+    import json
+
+    (tmp_path / "settings.py").write_text(LEAKY)
+    result = runner.invoke(app, ["check", str(tmp_path), "--offline", "--json"])
+    data = json.loads(result.output)
+    assert data["verdict"] == "block"
+    assert {"config/django-debug-on", "config/django-secret-key"} <= {
+        f["rule"] for f in data["findings"]
+    }
+    assert data["findings"][0]["severity"] in {"critical", "high"}
