@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from okepy.checks.files import iter_files, read_text, rel
+from okepy.checks.pyast import parse
 
 TEST_PATH = re.compile(r"(?i)(^|/)(tests?|testing)/|(^|/)(test_[^/]*|[^/]*_test|conftest)\.py$")
 MIGRATIONS = re.compile(r"(^|/)migrations/")
@@ -82,9 +83,8 @@ class ModuleIndex:
             text = read_text(path)
             if not text:
                 continue
-            try:
-                tree = ast.parse(text)
-            except (SyntaxError, ValueError):
+            tree = parse(text)
+            if tree is None:
                 continue
             name, is_pkg = _module_name(rel_path)
             mod = Module(name=name, rel=rel_path, tree=tree, text=text, is_package=is_pkg)

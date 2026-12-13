@@ -58,3 +58,13 @@ def test_flask_env_secret_and_scoped_cors_is_fine(tmp_path: Path):
 
 def test_test_files_are_skipped(tmp_path: Path):
     assert findings(tmp_path, "tests/test_app.py", "app.debug = True\n") == []
+
+
+def test_newer_python_syntax_still_parses():
+    from okepy.checks.pyast import parse
+
+    code = "try:\n    x = 1\nexcept ValueError, TypeError:\n    pass\napp.debug = True\n"
+    tree = parse(code)
+    assert tree is not None and tree.body[-1].lineno == 5
+    broken = "def f(:\n    pass\nDEBUG = True\n"
+    assert parse(broken) is not None

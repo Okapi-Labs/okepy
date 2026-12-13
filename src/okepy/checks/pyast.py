@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import re
 from typing import Any
 
 UNKNOWN = object()  # value that isn't a plain literal (env lookups, calls, names, ...)
@@ -10,13 +11,49 @@ UNKNOWN = object()  # value that isn't a plain literal (env lookups, calls, name
 ENV_FUNCS = {"getenv", "get", "env", "config", "bool", "str", "int", "list", "Env", "environ"}
 
 
+EXCEPT_TUPLE = re.compile(r"^(\s*except\*?\s+)(?!\()([^:#]+?,[^:#]+?)(\s+as\s+\w+)?\s*:")
+MAX_REPAIRS = 25
+
+
 def parse(text: str | None) -> ast.Module | None:
+    """Parse Python source, tolerating syntax newer than the running interpreter.
+
+    Unparenthesized ``except A, B:`` (PEP 758) is rewritten; any other line that won't parse is
+    replaced with ``pass`` so the rest of the file can still be analysed. Line numbers are kept.
+    """
     if not text:
         return None
     try:
         return ast.parse(text)
     except (SyntaxError, ValueError):
-        return None
+        pass
+    lines = text.splitlines()
+    lines = [
+        EXCEPT_TUPLE.sub(lambda m: f"{m.group(1)}({m.group(2)}){m.group(3) or ''}:", ln)
+        for ln in lines
+    ]
+    for _ in range(MAX_REPAIRS):
+        try:
+            return ast.parse("\n".join(lines))
+        except SyntaxError as exc:
+            lineno = exc.lineno or 0
+            if not 1 <= lineno <= len(lines):
+                return None
+            bad = lines[lineno - 1]
+            indent = bad[: len(bad) - len(bad.lstrip())]
+            stripped = bad.strip()
+            if isinstance(exc, IndentationError) and "unexpected indent" in str(exc.msg):
+                prev = next((ln for ln in reversed(lines[: lineno - 1]) if ln.strip()), "")
+                indent = prev[: len(prev) - len(prev.lstrip())]
+            replacement = indent + (
+                "except Exception:" if stripped.startswith("except") else "pass"
+            )
+            if replacement == bad:
+                return None
+            lines[lineno - 1] = replacement
+        except ValueError:
+            return None
+    return None
 
 
 def literal(node: ast.AST | None) -> Any:
