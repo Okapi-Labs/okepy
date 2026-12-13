@@ -8,10 +8,21 @@ from pathlib import Path
 
 from okepy.checks.base import Check, CheckContext, register
 from okepy.checks.models import Finding, Severity
-from okepy.checks.pyast import UNKNOWN, assignments, env_default, is_env_lookup, literal, parse
+from okepy.checks.pyast import (
+    UNKNOWN,
+    assignments,
+    calls,
+    dotted,
+    env_default,
+    is_env_lookup,
+    kwarg,
+    literal,
+    parse,
+)
 
 DEV_SETTINGS = re.compile(r"(?i)(^|[/_.])(local|dev|develop|development|test|tests|testing|ci)(\.py$|[/_.])")
 PROD_SETTINGS = re.compile(r"(?i)(prod|production|live)")
+TEST_FILE = re.compile(r"(?i)(^|/)(tests?|testing)/|(^|/)(test_[^/]*|[^/]*_test|conftest)\.py$")
 
 
 def _is_django_settings(rel_path: str, text: str) -> bool:
@@ -147,6 +158,99 @@ def django_settings_findings(rel_path: str, text: str) -> list[Finding]:
     return out
 
 
+def _cors_finding(rel_path: str, line: int, creds: bool, what: str) -> Finding:
+    return _f(
+        "config/cors-allow-all",
+        f"{what} allows every origin" + (" with credentials" if creds else ""),
+        Severity.HIGH if creds else Severity.MEDIUM,
+        "Any website can call your API from a visitor's browser"
+        + (" and act as that logged-in user." if creds else "."),
+        "Pass the exact frontend URLs (e.g. from an ALLOWED_ORIGINS env var) instead of \"*\".",
+        rel_path,
+        line,
+    )
+
+
+def _is_wildcard(node: ast.AST | None) -> bool:
+    value = literal(node)
+    return value == "*" or (isinstance(value, (list, tuple, set)) and "*" in value)
+
+
+def app_code_findings(rel_path: str, tree: ast.Module) -> list[Finding]:
+    """FastAPI / Starlette / Flask app setup problems."""
+    out: list[Finding] = []
+    for call in calls(tree):
+        func = dotted(call.func)
+        last = func.split(".")[-1]
+
+        # FastAPI / Starlette: app.add_middleware(CORSMiddleware, ...) or Middleware(CORSMiddleware, ...)
+        if any(dotted(a).endswith("CORSMiddleware") for a in call.args) or last == "CORSMiddleware":
+            regex = literal(kwarg(call, "allow_origin_regex"))
+            if _is_wildcard(kwarg(call, "allow_origins")) or regex in (".*", "^.*$", ".+"):
+                creds = literal(kwarg(call, "allow_credentials")) is True
+                out.append(_cors_finding(rel_path, call.lineno, creds, "CORSMiddleware"))
+
+        # Flask-CORS: CORS(app) defaults to every origin
+        elif last == "CORS" and call.args:
+            origins = kwarg(call, "origins")
+            resources = kwarg(call, "resources")
+            if (origins is None and resources is None) or _is_wildcard(origins):
+                creds = literal(kwarg(call, "supports_credentials")) is True
+                out.append(_cors_finding(rel_path, call.lineno, creds, "Flask-CORS"))
+
+        # Flask app.run(debug=True) / FastAPI(debug=True)
+        elif (last == "run" and literal(kwarg(call, "debug")) is True and func != "uvicorn.run") or (
+            last == "FastAPI" and literal(kwarg(call, "debug")) is True
+        ):
+            out.append(
+                _f(
+                    "config/app-debug-on",
+                    f"`{func}(debug=True)`",
+                    Severity.MEDIUM,
+                    "Debug mode shows stack traces and, in Flask, an interactive console that runs any code it's given.",
+                    'Read it from the environment, e.g. `debug=os.environ.get("APP_DEBUG") == "1"`.',
+                    rel_path,
+                    call.lineno,
+                )
+            )
+
+    for stmt in ast.walk(tree):
+        if not isinstance(stmt, ast.Assign) or len(stmt.targets) != 1:
+            continue
+        target = stmt.targets[0]
+        key = ""
+        if isinstance(target, ast.Attribute):
+            key = target.attr  # app.secret_key / app.debug
+        elif isinstance(target, ast.Subscript) and dotted(target.value).endswith("config"):
+            key = str(literal(target.slice))  # app.config["SECRET_KEY"]
+        value = literal(stmt.value)
+        if key.lower() == "debug" and value is True:
+            out.append(
+                _f(
+                    "config/app-debug-on",
+                    "Flask debug mode is turned on in code",
+                    Severity.HIGH,
+                    "The Werkzeug debugger lets anyone who sees an error page run code on your server.",
+                    'Remove it and use `FLASK_DEBUG=1` only on your machine.',
+                    rel_path,
+                    stmt.lineno,
+                )
+            )
+        elif key.lower() == "secret_key" and (isinstance(value, str) or isinstance(env_default(stmt.value), str)):
+            out.append(
+                _f(
+                    "config/flask-secret-key",
+                    "Flask SECRET_KEY is hardcoded" if isinstance(value, str) else "Flask SECRET_KEY falls back to a hardcoded value",
+                    Severity.HIGH,
+                    "Anyone who knows the key can forge session cookies and log in as any user.",
+                    'Use `app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]` with no fallback.',
+                    rel_path,
+                    stmt.lineno,
+                )
+            )
+    return out
+
+
 @register
 class ProductionConfigCheck(Check):
     name = "production-config"
@@ -158,8 +262,16 @@ class ProductionConfigCheck(Check):
         for path in ctx.python_files():
             rel_path = ctx.rel(path)
             text = ctx.text(path) or ""
-            if _is_django_settings(rel_path, text) and not DEV_SETTINGS.search(rel_path):
-                settings.append((rel_path, text))
+            if TEST_FILE.search(rel_path):
+                continue
+            if _is_django_settings(rel_path, text):
+                if not DEV_SETTINGS.search(rel_path):
+                    settings.append((rel_path, text))
+                continue
+            if any(k in text for k in ("CORS", "debug", "secret_key", "SECRET_KEY")):
+                tree = parse(text)
+                if tree is not None:
+                    findings.extend(app_code_findings(rel_path, tree))
         for rel_path, text in settings:
             findings.extend(django_settings_findings(rel_path, text))
         return findings
