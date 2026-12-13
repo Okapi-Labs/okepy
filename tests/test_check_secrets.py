@@ -56,3 +56,33 @@ def test_check_scans_project(tmp_path: Path):
     findings = SecretsCheck().run(CheckContext(root=tmp_path))
     assert [(f.file, f.line) for f in findings] == [("config.py", 1)]
     assert AWS not in findings[0].title
+
+
+def test_real_world_false_positives_are_ignored():
+    # Seen in popular open-source FastAPI / Django projects.
+    assert rules('    tokenUrl=f"{settings.API_V1_STR}/login/access-token"') == []
+    assert rules('GOOGLE_ACCESS_TOKEN_OBTAIN_URL = "https://oauth2.googleapis.com/token"') == []
+    assert rules('EMAIL_PASSWORD = "email_password"') == []
+    assert (
+        rules('BROKER = env("CELERY_BROKER_URL", default="amqp://guest:guest@localhost//")') == []
+    )
+    assert rules("      - DATABASE_URL=postgres://postgres:postgres@db:5432/app") == []
+    assert rules('"token": "eyJhbGciOi.eyJ1c2VyIjoxfQ.abc123XYZdef456"', "README.md") == []
+
+
+def test_local_db_password_is_low_and_remote_is_high():
+    local = scan_text('URL = "postgres://app:Xk92jfL0qp@localhost/app"', "app/db.py")
+    remote = scan_text('URL = "postgres://app:Xk92jfL0qp@prod.db.io/app"', "app/db.py")
+    assert local[0].severity.value == "low" and remote[0].severity.value == "high"
+
+
+def test_aws_key_id_vs_secret():
+    secret = "aws_secret_access_key = " + "wJalrXUtnFEMI/K7MDENG/bPxRfiCY" + "Z9a8b7c6d5"
+    assert rules(secret) == ["secrets/aws-secret-key"]
+    found = scan_text(f'"{AWS}"', "app/s3.py")
+    assert found[0].severity.value == "high"
+
+
+def test_fake_keys_in_tests_are_downgraded():
+    found = scan_text(f'KEY = "{GH}"', "tests/test_api.py")
+    assert found[0].severity.value == "medium"

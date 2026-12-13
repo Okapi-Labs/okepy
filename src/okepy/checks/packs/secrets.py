@@ -21,7 +21,15 @@ class TokenPattern:
 
 TOKEN_PATTERNS: list[TokenPattern] = [
     TokenPattern(
-        "secrets/aws-access-key", "AWS access key", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")
+        "secrets/aws-secret-key",
+        "AWS secret access key",
+        re.compile(r"(?i)aws_?secret_?(?:access_?)?key\W{0,4}[=:]\W{0,4}[A-Za-z0-9/+=]{40}\b"),
+    ),
+    TokenPattern(
+        "secrets/aws-access-key",
+        "AWS access key ID",
+        re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
+        Severity.HIGH,
     ),
     TokenPattern(
         "secrets/github-token",
@@ -66,8 +74,19 @@ TOKEN_PATTERNS: list[TokenPattern] = [
 
 # postgres://user:password@host  (password must not look like a variable or placeholder)
 DB_URL = re.compile(
-    r"\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqp)://[^\s:/@\"']+:([^\s@\"'$<{]+)@[^\s\"']+"
+    r"\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqp)://([^\s:/@\"']+):([^\s@\"'$<{]+)@([^\s\"':/]+)"
 )
+LOCAL_HOSTS = {
+    "localhost",
+    "127.0.0.1",
+    "0.0.0.0",
+    "db",
+    "postgres",
+    "redis",
+    "rabbitmq",
+    "mysql",
+    "mongo",
+}
 
 # SECRET_KEY = "...", api_key: "...", password='...'
 ASSIGNMENT = re.compile(
@@ -84,6 +103,39 @@ PLACEHOLDER = re.compile(
 
 SKIP_SUFFIXES = {".lock", ".svg", ".min.js", ".map", ".po", ".mo"}
 EXAMPLE_FILE = re.compile(r"(?i)(\.example|\.sample|\.template|\.dist|example\.|sample\.)")
+DOC_FILE = re.compile(r"(?i)(\.(md|rst|adoc|ipynb)$|(^|/)docs?/)")
+# Credentials that are public defaults for local services, not secrets.
+DEFAULT_PASSWORDS = {
+    "postgres",
+    "password",
+    "pass",
+    "guest",
+    "root",
+    "admin",
+    "secret",
+    "changeme",
+    "changethis",
+    "mysql",
+    "redis",
+    "user",
+    "test",
+    "example",
+    "dev",
+    "local",
+    "docker",
+    "rabbitmq",
+    "minio",
+    "minioadmin",
+    "pg",
+    "mongo",
+    "app",
+    "django",
+    "fastapi",
+    "flask",
+}
+NOT_SECRET_NAME = re.compile(
+    r"(?i)(_url|_uri|_path|_endpoint|_header|_field|_name|_env|_var|_type|url|uri)$"
+)
 TEST_PATH = re.compile(
     r"(?i)(^|/)(tests?|fixtures?|testdata)(/|$)|(^|/)test_[^/]*$|_test\.py$|conftest\.py$"
 )
@@ -108,6 +160,21 @@ def looks_like_placeholder(value: str) -> bool:
     return bool(PLACEHOLDER.search(value)) or len(set(value)) <= 3
 
 
+def is_real_db_password(user: str, password: str) -> bool:
+    """False for placeholders and well-known local defaults like postgres:postgres."""
+    pw = password.lower()
+    return not (looks_like_placeholder(password) or pw in DEFAULT_PASSWORDS or pw == user.lower())
+
+
+def looks_like_secret_value(name: str, value: str) -> bool:
+    """Filter out values that are clearly not secrets: env var names, URLs, paths, templates."""
+    if NOT_SECRET_NAME.search(name):
+        return False
+    if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", value) and not re.search(r"\d", value):
+        return False  # identifiers such as "email_password" or "SECRET_KEY"
+    return not ("://" in value or value.startswith(("/", "{", "%")) or "(" in value)
+
+
 def _should_skip(rel_path: str) -> bool:
     return any(rel_path.endswith(s) for s in SKIP_SUFFIXES)
 
@@ -115,7 +182,7 @@ def _should_skip(rel_path: str) -> bool:
 def scan_text(text: str, rel_path: str) -> list[Finding]:
     """Find secrets in one file's text."""
     findings: list[Finding] = []
-    is_example = bool(EXAMPLE_FILE.search(Path(rel_path).name))
+    is_example = bool(EXAMPLE_FILE.search(Path(rel_path).name)) or bool(DOC_FILE.search(rel_path))
     is_test = bool(TEST_PATH.search(rel_path))
 
     for lineno, line in enumerate(text.splitlines(), start=1):
@@ -131,7 +198,7 @@ def scan_text(text: str, rel_path: str) -> list[Finding]:
                 Finding(
                     rule=pat.rule,
                     title=f"{pat.label} in the code ({mask(m.group(0))})",
-                    severity=Severity.MEDIUM if is_example else pat.severity,
+                    severity=Severity.MEDIUM if (is_example or is_test) else pat.severity,
                     why="Anyone who can read this repo, its history or a built bundle can use this key.",
                     fix=(
                         "Revoke and rotate this key now (removing it from the file is not enough, it stays in git "
@@ -146,12 +213,13 @@ def scan_text(text: str, rel_path: str) -> list[Finding]:
             continue
 
         m = DB_URL.search(line)
-        if m and not looks_like_placeholder(m.group(1)):
+        if m and is_real_db_password(m.group(1), m.group(2)):
+            local = m.group(3).lower() in LOCAL_HOSTS
             findings.append(
                 Finding(
                     rule="secrets/database-url",
                     title="Database URL with a password in the code",
-                    severity=Severity.LOW if is_test else Severity.HIGH,
+                    severity=Severity.LOW if (is_test or local) else Severity.HIGH,
                     why="The database password is readable by anyone with access to the code.",
                     fix="Read the database URL from an environment variable (e.g. DATABASE_URL) and rotate the password.",
                     file=rel_path,
@@ -161,12 +229,12 @@ def scan_text(text: str, rel_path: str) -> list[Finding]:
             continue
 
         m = ASSIGNMENT.search(line)
-        if m and not is_test:
+        if m and not is_test and not is_example:
             name, value = m.group(1), m.group(2)
             if looks_like_placeholder(value) or entropy(value) < 3.0:
                 continue
-            if re.fullmatch(r"[A-Z_][A-Z0-9_]*", value) or "(" in value:
-                continue  # an env var name or a call, not a literal secret
+            if not looks_like_secret_value(name, value):
+                continue
             findings.append(
                 Finding(
                     rule="secrets/hardcoded-credential",
