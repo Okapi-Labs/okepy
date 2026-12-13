@@ -21,5 +21,6 @@ def extract_routes(root: Path, index: ModuleIndex | None = None) -> list[Route]:
 
 def _extractors():
     from okepy.routes.fastapi import extract_fastapi
+    from okepy.routes.flask import extract_flask
 
-    return [("fastapi", extract_fastapi)]
+    return [("fastapi", extract_fastapi), ("flask", extract_flask)]
