@@ -12,7 +12,7 @@ AUTH_NAME = re.compile(
 )
 # Names that match the words above but are not auth (a DB session, settings, ...).
 NOT_AUTH = re.compile(
-    r"(?i)(^get_?db$|db_?session|^get_?session$|settings|config|pagination|^allow_?any$)"
+    r"(?i)(^get_?db$|db_?session|^get_?session$|settings|config|pagination|^allow_?any$|form_?data$|request_?form$)"
 )
 ROLE_NAME = re.compile(r"(?i)(superuser|admin|staff|role|permission|scope|owner|is_?admin)")
 
