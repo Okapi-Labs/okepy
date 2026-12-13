@@ -7,7 +7,7 @@ from collections import defaultdict
 from okepy.checks.base import Check, CheckContext, register
 from okepy.checks.models import Finding, Severity
 from okepy.routes import Route, extract_routes
-from okepy.routes.auth import is_admin_path, public_by_design
+from okepy.routes.auth import SIGNUP_HANDLER, is_admin_path, looks_like_signup, public_by_design
 from okepy.routes.diff import RouteChange, route_changes_since
 from okepy.routes.modules import ModuleIndex
 
@@ -37,6 +37,9 @@ def route_findings(routes: list[Route]) -> list[Finding]:
         if r.auth == "public" and not public_by_design(r.path):
             if is_admin_path(r.path):
                 groups[("routes/public-admin", r.file, r.line, r.framework)].append(r)
+            elif looks_like_signup(r.path, r.methods, r.handler):
+                if not SIGNUP_HANDLER.search(r.handler.split(".")[-1]):
+                    groups[("routes/public-signup", r.file, r.line, r.framework)].append(r)
             elif r.writes or (r.csrf_exempt and r.methods == ["ANY"]):
                 groups[("routes/public-write", r.file, r.line, r.framework)].append(r)
         elif r.auth == "required" and is_admin_path(r.path) and not r.role_check:
@@ -67,6 +70,20 @@ def route_findings(routes: list[Route]) -> list[Finding]:
                     why="Anyone on the internet can call it. Agents often forget auth on the endpoints they add.",
                     fix=f"{FIX_LOGIN.get(framework, FIX_LOGIN['FastAPI'])} "
                     + OPT_OUT.format(rule=rule),
+                    file=file,
+                    line=line,
+                )
+            )
+        elif rule == "routes/public-signup":
+            findings.append(
+                Finding(
+                    rule=rule,
+                    title=f"Public endpoint that creates accounts: {eps}",
+                    severity=Severity.LOW,
+                    why="Sign-up has to be public, but it's where bots and privilege bugs show up "
+                    "(e.g. a request body that sets is_admin).",
+                    fix="Make sure the input schema only accepts safe fields (no role/is_staff/is_superuser), "
+                    "and rate-limit it. " + OPT_OUT.format(rule=rule),
                     file=file,
                     line=line,
                 )

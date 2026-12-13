@@ -40,3 +40,14 @@ def public_by_design(path: str) -> bool:
 
 def is_admin_path(path: str) -> bool:
     return bool(ADMIN_PATH.search(path))
+
+
+SIGNUP_HANDLER = re.compile(r"(?i)(register|registration|sign_?up|create_?account)")
+SIGNUP_PATH = re.compile(r"(?i)/(users|accounts|members|customers)(/create)?/?$")
+
+
+def looks_like_signup(path: str, methods: list[str], handler: str) -> bool:
+    """A public endpoint that creates accounts: public on purpose, but worth a second look."""
+    if SIGNUP_HANDLER.search(handler.split(".")[-1]):
+        return True
+    return methods == ["POST"] and bool(SIGNUP_PATH.search(path))

@@ -47,3 +47,20 @@ def test_opt_out_comment(tmp_path: Path):
     (tmp_path / "main.py").write_text(code)
     rules = {f.rule for f in run_checks(tmp_path, offline=True, only=["routes"]).findings}
     assert "routes/public-write" not in rules and "routes/public-admin" in rules
+
+
+def test_signup_endpoints(tmp_path: Path):
+    (tmp_path / "main.py").write_text(
+        "from fastapi import FastAPI\napp = FastAPI()\n"
+        "@app.post('/users')\ndef register(): ...\n"
+        "@app.post('/api/accounts')\ndef create_account_record(): ...\n"
+        "@app.post('/api/members')\ndef add_member(): ...\n"
+        "@app.post('/api/users/{id}/update')\ndef update_user(id: int): ...\n"
+    )
+    found = {
+        (f.rule, f.severity.value, f.line) for f in RoutesCheck().run(CheckContext(root=tmp_path))
+    }
+    assert found == {
+        ("routes/public-signup", "low", 7),
+        ("routes/public-write", "high", 9),
+    }
