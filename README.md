@@ -130,70 +130,121 @@ Windows (PowerShell):
 irm https://raw.githubusercontent.com/Okapi-Labs/okepy/main/scripts/install.ps1 | iex
 ```
 
-These scripts download the latest wheel and install it. By default they use **`pipx`** (which isolates the CLI in its own virtual environment and works on externally-managed Python installs — the `externally-managed-environment` / PEP 668 error). If `pipx` is unavailable they fall back to `pip`. They also fall back to the PyPI wheel when a GitHub release has no attached asset, so the command works regardless. Override the install backend with `OKEPY_BIN="pip"` or `OKEPY_BIN="uv pip"`.
+## 2. Core Commands
 
-### Automated releases
+### `okepy create` — Scaffold a new project
 
-Releases are fully automatic. Every push to `main` bumps the **patch** version (0.2.0 → 0.2.1 → … → 0.3.0), tags it as `vX.Y.Z`, and that tag triggers a build that publishes to **PyPI** and creates a **GitHub release** with the wheel attached. The install commands above then pick up the new version automatically — no manual steps.
-
-To cut a **minor** or **major** release instead, set the next version before pushing:
-
+Run the interactive wizard:
 ```bash
-python scripts/bump_version.py minor   # or: major
-git commit -am "Bump version to $(grep '^version' pyproject.toml | cut -d'"' -f2)"
-git push                               # autorelease tags vX.Y.Z from your commit
+okepy create
 ```
 
-The `PYPI_API_TOKEN` repository secret must be set for the PyPI publish step.
+Or non-interactive:
+```bash
+okepy create --name myapi --framework django --type api --defaults
+```
+
+### `okepy init` — Adopt okepy in an existing project
+
+Inspect an existing repository and generate a structured project profile with maturity score and recommendations:
+
+```bash
+cd my-existing-project
+okepy init
+```
+
+Output machine-readable JSON:
+```bash
+okepy init --json
+```
+
+### `okepy context` — Generate AI agent context
 
 ## Scaffold a new project
 
 okepy also generates secure-by-default Django, FastAPI and Flask projects.
 
-Run the wizard:
 ```bash
-okepy create
+okepy context
+okepy context --agent claude
+okepy context --agent cursor
+okepy context --agent all
 ```
 
-Pick your framework, database, auth methods, and features from the prompts. The CLI generates a complete project with a virtual environment, dependencies installed, and everything wired together.
+### `okepy skill` — Manage and install agent skills
 
-Skip the prompts for scripting or CI:
+List, inspect, and install official AI Agent Skills (`okepy skill list`, `okepy skill show`, `okepy skill path`, `okepy skill install`):
+
 ```bash
-okepy create --name myapi --framework django --type api --defaults
+okepy skill list
+okepy skill show okepy
+okepy skill path okepy
+okepy skill install --agent claude
+okepy skill install --agent cursor --dry-run
 ```
 
-Available flags:
-- `--framework` — `django`, `fastapi`, `flask`
-- `--type` — `api`, `ssr`, `hybrid`
-- `--database` — `sqlite`, `postgres`
-- `--deploy` — `none`, `docker`
-- `--with` — feature flags like `auth`, `jwt`, `postgres`, `celery`, `docker`, `s3`, `social`, and more
-- `--defaults` — skip all prompts with sensible defaults
-- `--force` — overwrite existing directory
 
 ### Run it
 
-macOS / Linux:
+Diagnose project health and automatically remediate low-risk issues safely:
 
 ```bash
-cd myapi
-cp .env.example .env
-source .venv/bin/activate
-python3 manage.py migrate
-python3 manage.py runserver
+okepy doctor
+okepy doctor --fix
+okepy doctor --fix --dry-run
 ```
 
-Windows:
+### `okepy add <feature>` — Add modular capabilities
 
-```powershell
-cd myapi
-copy .env.example .env
-.venv\Scripts\activate
-python manage.py migrate
-python manage.py runserver
+Add features like `auth`, `jwt`, `postgres`, `redis`, `celery`, `docker`, `github_actions` idempotently:
+
+```bash
+okepy add redis
+okepy add celery
+okepy add docker --dry-run
 ```
 
-Your API is live at `http://localhost:8000`.
+### `okepy remove <feature>` — Remove capabilities safely
+
+Safely remove modular features with dependency checks and file safety guarantees:
+
+```bash
+okepy remove redis
+okepy remove docker --dry-run
+```
+
+### `okepy diff` & `okepy apply` — Declarative project configuration (`okepy.yaml`)
+
+Define desired project state in `okepy.yaml`:
+
+```yaml
+project:
+  name: my-api
+  framework: fastapi
+
+database:
+  engine: postgres
+
+auth:
+  provider: jwt
+
+infrastructure:
+  redis: true
+  celery: true
+  docker: true
+```
+
+Compare desired vs actual state:
+```bash
+okepy diff
+okepy diff --json
+```
+
+Reconcile state:
+```bash
+okepy apply
+okepy apply --dry-run
+```
 
 ---
 
@@ -202,13 +253,17 @@ Your API is live at `http://localhost:8000`.
 | Category | Features |
 |----------|----------|
 | Auth | Email/password, JWT, refresh tokens, Google OAuth, GitHub OAuth, magic link, OTP |
-| Database | PostgreSQL, SQLite |
-| Infrastructure | Redis, Celery, Docker |
+| Database | PostgreSQL, MySQL, SQLite |
+| Infrastructure | Redis, Celery, Docker, Docker Compose |
 | Storage | AWS S3, Cloudinary |
 | Docs | Swagger, ReDoc |
 | Quality | Pytest, logging, GitHub Actions |
 
-Pass any combination: `okepy create --with auth --with jwt --with docker --with s3`
+## AI Agent Skill
+
+`okepy` includes an official [Agent Skill](skills/okepy/SKILL.md) that teaches AI coding agents (Antigravity/AGY, Claude Code, Cursor, Codex) to use `okepy` as their Python backend infrastructure tool.
+
+See [docs/agent-skill-setup.md](docs/agent-skill-setup.md) for installation and configuration instructions.
 
 ## Contributing
 
@@ -217,3 +272,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 MIT
+

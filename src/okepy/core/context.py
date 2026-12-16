@@ -35,10 +35,13 @@ class ProjectContext(BaseModel):
 
     @property
     def features(self) -> list[str]:
+        if "selected_features" in self.metadata:
+            return list(self.metadata["selected_features"])  # type: ignore[arg-type]
         return self.config.selected_features
 
     def feature_enabled(self, name: str) -> bool:
-        return self.config.feature_enabled(name)
+        return name in self.features
+
 
     def set(self, key: str, value: object) -> None:
         self.metadata[key] = value

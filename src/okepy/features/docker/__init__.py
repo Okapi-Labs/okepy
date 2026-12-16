@@ -8,6 +8,9 @@ from okepy.utils.templating import render_template
 class DockerFeature(Feature):
     name = "docker"
     label = "Docker"
+    description = "Containerize application with Docker and entrypoint script."
+    files_created = ["Dockerfile", ".dockerignore", "docker-entrypoint.sh"]
+    compatible_frameworks = ["django", "fastapi", "flask"]
 
     def install(self, context: ProjectContext) -> None:
         project_dir = context.project_dir
@@ -23,6 +26,3 @@ class DockerFeature(Feature):
         entrypoint = project_dir / "docker-entrypoint.sh"
         entrypoint.write_text(content, encoding="utf-8")
         entrypoint.chmod(0o755)
-
-    def is_compatible(self, context: ProjectContext) -> bool:
-        return context.config.framework.value == "django"
