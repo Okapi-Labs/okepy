@@ -8,15 +8,105 @@
 
 # okepy
 
-> **okepy — the production toolkit for Python backends and AI coding agents.**
-
-`okepy` is a developer and agent infrastructure layer for creating, evolving, validating, and maintaining Python backend projects.
+**Catch the mistakes your AI coding agent made in your Python backend, before you ship.**
 
 ```bash
-uvx okepy create
+uvx okepy check
 ```
 
-## 1. Install
+Agents write Django, FastAPI and Flask code fast. They also hardcode API keys, commit `.env` files,
+install packages that don't exist, turn on `DEBUG` and open CORS to every website. okepy finds these
+in seconds, explains each one in plain language, and gives you a fix list you can hand straight back
+to your agent.
+
+```text
+ CRITICAL  `fastapi-jwt-easy-auth` does not exist on PyPI  requirements.txt:4
+   why  AI agents often invent package names. Attackers register those names with
+        malware (slopsquatting), and pip runs a package's code during install.
+   fix  Do not install `fastapi-jwt-easy-auth`. Find the real package that provides
+        this feature and use it instead.
+
+ HIGH  CORSMiddleware allows every origin with credentials  app/main.py:6
+   why  Any website can call your API from a visitor's browser and act as that
+        logged-in user.
+   fix  Pass the exact frontend URLs (e.g. from an ALLOWED_ORIGINS env var) instead of "*".
+
+╭───────────────────────────────────────────╮
+│ ✗ Don't ship yet  score 0/100             │
+│ Fix the critical and high findings first. │
+│ 4 critical · 3 high · 1 medium · 1 low    │
+╰───────────────────────────────────────────╯
+```
+
+No account, no config, nothing leaves your machine except package-name lookups on PyPI
+(`--offline` turns those off).
+
+## Check your project
+
+```bash
+okepy check                      # scan the current folder
+okepy check --since main         # only problems in lines changed since main (great for PRs and agent sessions)
+okepy check --fix-prompt         # print a ready-made prompt for your agent
+okepy check --fix-prompt | claude -p   # or pipe it straight in
+okepy check --json               # machine-readable report
+okepy check --fail-on medium     # exit code 1 at this severity or worse (default: high)
+okepy check --only secrets       # run a single pack
+```
+
+What it checks:
+
+| Pack | Finds |
+|---|---|
+| **secrets** | OpenAI, Anthropic, AWS, GitHub, Stripe, Slack, Supabase keys, private keys, database URLs with passwords, hardcoded `SECRET_KEY`s |
+| **agent-files** | committed `.env` files, committed `.claude/settings.local.json`, literal tokens in `.mcp.json` and other agent configs, committed agent chat logs |
+| **dependencies** | packages that don't exist on PyPI (hallucinated), packages less than 30 days old, typosquats like `reqeusts`, unpinned deps with no lockfile |
+| **production-config** | Django `DEBUG`/`SECRET_KEY`/`ALLOWED_HOSTS`, DRF default `AllowAny`, insecure cookies, open CORS in Django/FastAPI/Flask, Flask debug mode and secret keys |
+| **routes** | endpoints that change data without a login, admin endpoints without a login or role check, and (with `--since`) endpoints that **lost** their login |
+
+Every rule, and how to silence one with `# okepy: ignore[rule]` or `[tool.okepy]`, is listed in
+[docs/CHECKS.md](docs/CHECKS.md).
+
+## See every endpoint and who can call it
+
+```bash
+okepy routes                     # every route, and whether it needs a login
+okepy routes --public            # only the ones anyone can call
+okepy routes --since main        # new routes, and routes that lost their login or role check
+okepy routes --json
+```
+
+```text
+ Method   Path                        Auth     Protected by                            Handler
+ POST     /api/v1/items/              login    Depends(CurrentUser)                    create_item
+ DELETE   /api/v1/users/{user_id}     role     Depends(get_current_active_superuser)   delete_user
+ POST     /api/v1/users/signup        public                                           register_user
+ GET      /api/v1/utils/health-check/ public                                           health_check
+23 routes · 17 need login · 6 public   (excerpt from the official FastAPI full-stack template)
+```
+
+okepy reads the code instead of running it. It follows routers and prefixes across files, and understands:
+
+- **FastAPI:** `Depends`/`Security` (including `Annotated` aliases like `CurrentUser`, OAuth2/API-key schemes, and dependencies of dependencies), router and `include_router` dependencies, and `required=False` optional logins
+- **Flask:** blueprints and their prefixes, `@login_required`/`@jwt_required` and other auth decorators, `before_request` guards, Flask-RESTful resources
+- **Django and DRF:** the URLconf `include()` tree, routers and viewsets (including `@action`), `permission_classes` (including inherited ones and `...OrReadOnly`), the DRF `DEFAULT_PERMISSION_CLASSES`, `LoginRequiredMixin`, `@login_required`, `LoginRequiredMiddleware`, and the admin
+
+It's static analysis, so treat "public" as "okepy found no login check". Custom middleware that
+checks auth for every request isn't detected yet.
+
+### In CI
+
+```yaml
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0   # --since needs history to find the merge base
+- run: pipx run okepy check --since origin/${{ github.base_ref }}
+```
+
+`--since` also compares the route map with the base branch, so a PR that removes a login check fails
+even when the route's own lines didn't change. Agent hooks, an MCP server and a GitHub Action with PR
+comments are next. See [docs/PIVOT.md](docs/PIVOT.md).
+
+## Install
 
 ```bash
 pip install okepy
@@ -70,7 +160,9 @@ okepy init --json
 
 ### `okepy context` — Generate AI agent context
 
-Generate high-quality context files (`AGENTS.md`, `CLAUDE.md`, `.cursor/rules/okepy.mdc`, `.codex/instructions.md`) to guide AI coding agents:
+## Scaffold a new project
+
+okepy also generates secure-by-default Django, FastAPI and Flask projects.
 
 ```bash
 okepy context
@@ -92,7 +184,7 @@ okepy skill install --agent cursor --dry-run
 ```
 
 
-### `okepy doctor` — Diagnose and safely remediate project health
+### Run it
 
 Diagnose project health and automatically remediate low-risk issues safely:
 
@@ -156,7 +248,7 @@ okepy apply --dry-run
 
 ---
 
-## Features
+## Scaffold features
 
 | Category | Features |
 |----------|----------|

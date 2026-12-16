@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "okepy"
-version = "0.2.4"
-description = "The Python equivalent of create-vite: an interactive, modular, plugin-driven CLI that scaffolds production-ready Python backend projects."
+version = "0.2.3"
+description = "Catch the mistakes AI coding agents make in Python backends (leaked keys, hallucinated packages, unsafe settings) before you ship."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "okepy contributors" }]
-keywords = ["cli", "scaffold", "generator", "django", "fastapi", "flask", "boilerplate", "vite"]
+keywords = ["cli", "security", "ai-agents", "vibe-coding", "secrets", "slopsquatting", "django", "fastapi", "flask", "scaffold"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
